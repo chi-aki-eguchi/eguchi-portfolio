@@ -3,7 +3,9 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { photoAltText } from "../../../shared/photo-alt";
 import { contactHrefForWork } from "../../../shared/contact-reference";
+import { galleryShelfOf } from "../../../shared/gallery-shelf";
 import { useSeriesLinks } from "../../hooks/useSeriesLinks";
+import { api, jsonOrThrow } from "../../lib/api";
 import { computeJustifiedRows, justifiedRatio } from "../../lib/justified-layout";
 import { loadPhotos } from "../../lib/early-photos";
 import { shuffleWithSeed } from "../../lib/shuffle";
@@ -146,18 +148,35 @@ export function AkiGallery() {
   const medium = params.get("medium");
   // Old filtered links referred to the single-photo shelf.
   const singles = params.get("shelf") === "singles" || (!params.has("shelf") && !!(c || medium));
+  // 公開中の作品（シリーズ・仕事）。共通の枠と同じ鍵で引くので、通信は増えない。
+  const seriesQ = useQuery({
+    queryKey: ["series"],
+    queryFn: async () => jsonOrThrow(await api.series.$get()),
+  });
+  const worksQ = useQuery({
+    queryKey: ["works"],
+    queryFn: async () => jsonOrThrow(await api.series.$get({ query: { kind: "work" } })),
+  });
+  const publicSeriesIds = useMemo(
+    () => new Set([...(seriesQ.data?.series ?? []), ...(worksQ.data?.series ?? [])].map((row) => row.id)),
+    [seriesQ.data, worksQ.data],
+  );
   const shown = useMemo(() => {
-    const photos = (query.data?.photos ?? []).filter((photo) => {
-      const grouped = photo.seriesId != null || !!photo.seriesIds?.length;
-      return (
-        grouped !== singles &&
+    const shelf = singles ? "singles" : "works";
+    const photos = (query.data?.photos ?? []).filter(
+      (photo) =>
+        // 非公開の作品にだけ入っている写真は、どちらの棚にも出さない（shared/gallery-shelf.ts）。
+        galleryShelfOf(photo, publicSeriesIds) === shelf &&
         (!c || c === "all" || c === photo.category) &&
         (medium !== "digital" || photo.filmType === "デジタル") &&
-        (medium !== "film" || photo.filmType === "フィルム")
-      );
-    });
+        (medium !== "film" || photo.filmType === "フィルム"),
+    );
     return shuffleWithSeed(photos, mixSeed);
-  }, [query.data, singles, c, medium]);
+  }, [query.data, publicSeriesIds, singles, c, medium]);
+  // どれが公開中の作品かが分かるまで、並べない（分かる前に並べると、出さない写真が一度出る）。
+  const queries = [query, seriesQ, worksQ];
+  const pending = queries.some((q) => q.isPending);
+  const failed = queries.find((q) => q.isError);
   // The next deliberate scroll supersedes the position that opened the photograph.
   useEffect(() => {
     const resumeBrowsing = () => {
@@ -182,10 +201,14 @@ export function AkiGallery() {
           一枚ずつ
         </Link>
       </nav>
-      {query.isPending ? (
+      {pending ? (
         <ContentStatus state="loading" />
-      ) : query.isError ? (
-        <ContentStatus state="error" error={query.error} onRetry={() => void query.refetch()} />
+      ) : failed ? (
+        <ContentStatus
+          state="error"
+          error={failed.error}
+          onRetry={() => queries.forEach((q) => q.isError && void q.refetch())}
+        />
       ) : shown.length ? (
         <Plates key={singles ? "singles" : "series"} photos={shown} mode="gallery" />
       ) : (

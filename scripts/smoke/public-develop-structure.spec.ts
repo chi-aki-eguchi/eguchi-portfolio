@@ -1250,10 +1250,12 @@ test("江口秋のGalleryで単独写真と作品を切り替え、作品に寄�
     ...photos[i % photos.length], id: 7000 + i, seriesId: null, seriesIds: [series.id],
   }));
   const single = { ...photos[0], id: 8000, seriesId: null, seriesIds: [] };
+  // 非公開の作品にだけ入っている写真は、どちらの棚にも出ない（下の枚数が変わらないこと）。
+  const hidden = { ...photos[0], id: 8100, seriesId: 99, seriesIds: [99] };
   await page.route("**/api/settings", route => route.fulfill({ json: {
     ...settings, siteUrl: "https://akieguchi.com", siteDesign: "develop", developTopStyle: "spread", exhibitionOnTop: "off",
   } }));
-  await page.route("**/api/photos", route => route.fulfill({ json: { photos: [...grouped, single] } }));
+  await page.route("**/api/photos", route => route.fulfill({ json: { photos: [...grouped, single, hidden] } }));
   await page.route(url => url.pathname === "/api/series", route => route.fulfill({
     json: { series: new URL(route.request().url()).searchParams.has("kind") ? [] : [series] },
   }));

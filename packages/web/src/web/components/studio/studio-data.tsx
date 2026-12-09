@@ -262,7 +262,11 @@ export function StudioProvider({
           let f: File | undefined;
           while ((f = queue.shift())) {
             // 媒体はカメラの記録から自動で決める。違っていたら右の欄で直す。
-            const r = await uploadPhotoFile(f, { medium: "auto", datePolicy: "exif" });
+            // シリーズの画面から取り込むときは、取り込み先を添える。サーバーが登録と同時に
+            // そのシリーズへ入れる。以前は全部を送り終えてからまとめて入れていたので、
+            // そのあいだ（枚数が多いと数分）写真が「どこにも入っていない公開の写真」として
+            // Gallery に出て、途中で止まると出たままになった（2026-12-09）。
+            const r = await uploadPhotoFile(f, { medium: "auto", datePolicy: "exif", seriesId: target });
             if (r.kind === "added") added.push(r.id);
             else if (r.kind === "duplicate") {
               duplicates += 1;
@@ -279,7 +283,10 @@ export function StudioProvider({
           }
         }),
       );
+      // 登録済みだった写真は、ここでこのシリーズへ入れる。新しい写真は登録のときに入っている
+      // ので、いっしょに送っても何も起きない（古い版のサーバーが相手でも、ここで入る）。
       let joined = 0;
+      let joinFailed = false;
       if (target != null && (added.length || existing.length)) {
         try {
           const res = await adminApi.series[":id"].photos.$post({
@@ -289,7 +296,8 @@ export function StudioProvider({
           assertOk(res);
           joined = existing.length;
         } catch {
-          /* シリーズへの割り当てに失敗しても写真は残る（どこにも入っていない写真に出る） */
+          // 写真は残る。入っていない写真があれば「どこにも入っていない写真」に出る。
+          joinFailed = true;
         }
       }
       setUpload(null);
@@ -320,9 +328,16 @@ export function StudioProvider({
             `${failed} could not be imported${reason ? ` (${reason.replace(/[。.]$/, "")})` : ""}`,
           ),
         );
+      if (joinFailed)
+        parts.push(
+          tx(
+            "このシリーズへ入れる処理が最後まで済みませんでした（入っていない写真は「写真の一覧から加える」で入れ直せます）",
+            "Putting the photos in this series did not finish (use “Add from your photos” for any that are missing)",
+          ),
+        );
       if (heic) parts.push(tx(heicNotice(heic), heicNotice(heic, true)));
       if (skipped) parts.push(tx(`${skipped}件は画像ではないか大きすぎました`, `${skipped} were not images or too large`));
-      say({ text: parts.join(" · "), tone: failed || heic ? "error" : undefined });
+      say({ text: parts.join(" · "), tone: failed || heic || joinFailed ? "error" : undefined });
       return added;
     },
     [fail, refresh, say],

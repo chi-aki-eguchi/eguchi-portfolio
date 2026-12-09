@@ -51,6 +51,7 @@ export async function uploadPhotoFile(
     medium,
     datePolicy,
     failureMessage,
+    seriesId,
   }: {
     /**
      * "auto" はカメラの記録（EXIF の機種・メーカー）があればデジタル、
@@ -62,6 +63,12 @@ export async function uploadPhotoFile(
     datePolicy: UploadDatePolicy;
     /** 失敗の文言を言語に合わせたいとき。省略時はサーバーの文言。 */
     failureMessage?: (res: Response) => Promise<string> | string;
+    /**
+     * 取り込み先のシリーズ（シリーズの画面から取り込むとき）。サーバーが登録と同時に
+     * そのシリーズへ入れるので、写真が「どこにも入っていない公開の写真」として
+     * Gallery に出る時間ができない。
+     */
+    seriesId?: number | null;
   },
 ): Promise<UploadResult> {
   let storageMissing: string[] | undefined;
@@ -179,6 +186,7 @@ export async function uploadPhotoFile(
         fNumber: isDigital ? ((exifFNumber as string) ?? "") : "",
         exposureTime: isDigital ? ((exifExposureTime as string) ?? "") : "",
         iso: isDigital ? ((exifIso as string) ?? "") : "",
+        ...(seriesId != null ? { seriesId } : {}),
       },
     });
     assertOk(created);

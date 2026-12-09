@@ -125,6 +125,68 @@ test.describe("写真中心の管理画面", () => {
     await expect(page.locator(".st-toast")).toContainText("登録済みの1枚をこのシリーズに入れました");
   });
 
+  // 2026-12-09: 以前は全部を送り終えてから、まとめてシリーズへ入れていた。枚数が多いとそのあいだ
+  // 数分、写真が「どこにも入っていない公開の写真」として Gallery に出て、途中で止まると出たままになった。
+  // いまは登録の要求に取り込み先を添え、サーバーが登録と同時にそのシリーズへ入れる。
+  test("シリーズの画面から取り込む写真は、登録の要求に取り込み先のシリーズを添える", async ({ page, api }) => {
+    const writes = await openStudio(page, api);
+    const newIds: Record<string, number> = { "a.jpg": 9101, "b.jpg": 9102 };
+    const registered: { filename: string; seriesId?: unknown }[] = [];
+    await page.route("**/api/admin/upload", (route) => {
+      const name = decodeURIComponent(route.request().headers()["x-upload-filename"] ?? "");
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ url: `photos/${name}`, width: 3, height: 2, fileHash: `hash-${name}` }),
+      });
+    });
+    await page.route("**/api/admin/photos", (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON() as { filename: string; seriesId?: unknown };
+      registered.push({ filename: body.filename, seriesId: body.seriesId });
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({ photo: { id: newIds[body.filename] } }),
+      });
+    });
+    await page.getByRole("button", { name: "シリーズ", exact: true }).click();
+    await page.locator(".st-side__item--series", { hasText: "写真のない組" }).click();
+    await expect(page.locator(".st-title-input")).toHaveValue("写真のない組");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "パソコンから取り込む" }).click();
+    await (await chooser).setFiles(
+      Object.keys(newIds).map((name) => ({ name, mimeType: "image/jpeg", buffer: Buffer.from(name) })),
+    );
+    await expect(page.locator(".st-toast")).toContainText("2枚を加えました");
+    expect(registered.map((r) => r.filename).sort()).toEqual(["a.jpg", "b.jpg"]);
+    expect(registered.every((r) => r.seriesId === 503)).toBe(true);
+    // 最後の1回は、登録済みだった写真のため（新しい写真はもう入っているので何も起きない）。
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.url).toBe("/api/admin/series/503/photos");
+    expect((writes[0]!.body as { add: number[] }).add.sort()).toEqual([9101, 9102]);
+  });
+
+  test("シリーズへ入れる処理が済まなかったときは、そのことと直し方を知らせる", async ({ page, api }) => {
+    await openStudio(page, api);
+    await page.route("**/api/admin/upload", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ duplicate: true, photoId: 7001 }) }),
+    );
+    // このテストだけ、シリーズへ入れる書き込みを失敗させる（あとから足した経路が先に当たる）。
+    await page.route(/\/api\/admin\/series\/\d+\/photos$/, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "smoke" }) })
+        : route.fallback(),
+    );
+    await page.getByRole("button", { name: "シリーズ", exact: true }).click();
+    await page.locator(".st-side__item--series", { hasText: "写真のない組" }).click();
+    await expect(page.locator(".st-title-input")).toHaveValue("写真のない組");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "パソコンから取り込む" }).click();
+    await (await chooser).setFiles({ name: "already.jpg", mimeType: "image/jpeg", buffer: Buffer.from("already") });
+    await expect(page.locator(".st-toast")).toContainText("このシリーズへ入れる処理が最後まで済みませんでした");
+  });
+
   test("サイト › シリーズの中の並びに、この構成で使わない設定を書く", async ({ page, api }) => {
     test.skip(!BOOK_DESIGN_ENABLED, "写真中心の骨格だけの一言（2026-09-30 に骨格を止めた）");
     await openStudio(page, api);

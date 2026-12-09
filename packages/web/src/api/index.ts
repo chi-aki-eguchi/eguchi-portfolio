@@ -2348,6 +2348,13 @@ const app = new Hono()
   .post("/admin/photos", requireAdmin, async (c) => {
     const body = await c.req.json();
     const uploadedKeys = uploadedPhotoStorageKeys(body);
+    // シリーズの画面から取り込んだ写真は、登録と同じ transaction でそのシリーズへ入れる
+    // （2026-12-09）。あとから別の要求で入れると、そのあいだ写真は「どこにも入っていない
+    // 公開の写真」として Gallery に出て、取り込みが途中で止まると出たままになる。
+    const intoSeriesId =
+      Number.isInteger(body.seriesId) && body.seriesId > 0
+        ? (body.seriesId as number)
+        : null;
     const result = await withUploadRegistrationCompensation(
       uploadedKeys,
       () => runPhotoIntegrityMutation(() =>
@@ -2440,6 +2447,22 @@ const app = new Hono()
           sortOrder: sql`(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM photos)`,
               })
               .returning();
+            if (intoSeriesId != null && photo) {
+              // 取り込みのあいだにシリーズが消されていたら、写真だけを登録する。
+              const [target] = await tx
+                .select({ id: schema.series.id })
+                .from(schema.series)
+                .where(eq(schema.series.id, intoSeriesId))
+                .limit(1);
+              if (target) {
+                await addPhotosToSeries(tx, intoSeriesId, [photo.id]);
+                // 新しい写真の所属はこの1本だけなので、代表のシリーズも同じになる。
+                return {
+                  duplicate: false,
+                  photo: { ...photo, seriesId: intoSeriesId },
+                } as const;
+              }
+            }
             return { duplicate: false, photo } as const;
           }),
         ),

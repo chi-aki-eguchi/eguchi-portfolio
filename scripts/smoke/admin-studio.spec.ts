@@ -187,6 +187,38 @@ test.describe("写真中心の管理画面", () => {
     await expect(page.locator(".st-toast")).toContainText("このシリーズへ入れる処理が最後まで済みませんでした");
   });
 
+  // 2026-12-10: 窓を狭めると（1920px の画面で半分にした 960px など）、上の入口の字が「写／真」「シリー／ズ」と
+  // 縦に折れ、「その他」が帯の外へ出ていた。シリーズの画面では、右の欄が横に開く幅（1200px）で
+  // 道具が折り返さず、「大きさ」が左へ画面の外に出ていた。
+  test("窓を狭めても、上の入口の字は折れず、シリーズの道具は切れない", async ({ page, api }) => {
+    await openStudio(page, api);
+    await page.setViewportSize({ width: 960, height: 900 });
+    const bar = page.locator(".admin-book__bar");
+    const lines = await bar.locator(".admin-book__tab:visible, .admin-book__menu:visible").evaluateAll((els) =>
+      els.map((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const tops = Array.from(range.getClientRects())
+          .filter((r) => r.width > 0)
+          .map((r) => Math.round(r.top / 6));
+        return `${(el.textContent ?? "").trim()}:${new Set(tops).size}`;
+      }),
+    );
+    expect(lines, "入口と「その他」の字の行数").toEqual(["写真:1", "シリーズ:1", "サイト:1", "言葉:1", "その他:1"]);
+    const menu = (await bar.locator(".admin-book__menu").boundingBox())!;
+    expect(menu.x + menu.width, "「その他」の右端").toBeLessThanOrEqual(960);
+
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.getByRole("button", { name: "シリーズ", exact: true }).click();
+    await page.locator(".st-side__item--series", { hasText: "港の光" }).click();
+    await expect(page.locator(".st-title-input")).toHaveValue("港の光");
+    await page.locator(".st-workspace--series .st-tile").first().click();
+    await expect(page.locator(".st-inspector")).toBeVisible();
+    const main = (await page.locator(".st-main").boundingBox())!;
+    const size = (await page.locator(".st-toolbar__actions .st-seg").boundingBox())!;
+    expect(size.x, "「大きさ」の左端").toBeGreaterThanOrEqual(main.x);
+  });
+
   test("サイト › シリーズの中の並びに、この構成で使わない設定を書く", async ({ page, api }) => {
     test.skip(!BOOK_DESIGN_ENABLED, "写真中心の骨格だけの一言（2026-09-30 に骨格を止めた）");
     await openStudio(page, api);
@@ -226,6 +258,36 @@ test.describe("写真中心の管理画面（スマホ）", () => {
     await expect(inspector).not.toHaveAttribute("data-collapsed");
     await expect(inspector.getByRole("button", { name: "ゴミ箱へ" })).toBeVisible();
     expect(writes).toEqual([]);
+  });
+
+  // 2026-12-10: 道具の行を折り返さない形にしていたので、あとから入った探す欄が左へ画面の外に出て
+  // 使えず（390px で左端が -99px、見えるのは 21px）、シリーズの画面では「大きさ」「まとめて選ぶ」が切れていた。
+  // シリーズの画面は設定の欄が先に並び、写真は1画面半ほど下だった。
+  test("探す欄と道具が画面の中に収まり、シリーズの画面は写真から始まる", async ({ page, api }) => {
+    await openStudio(page, api);
+    const { width, height } = page.viewportSize()!;
+    const inside = async (selector: string, name: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      expect(box.x, `${name}の左端`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${name}の右端`).toBeLessThanOrEqual(width + 0.5);
+      return box;
+    };
+    expect((await inside(".st-toolbar .st-search", "探す欄")).width, "探す欄の幅").toBeGreaterThan(200);
+    await inside(".st-toolbar__actions .st-seg", "大きさ");
+    await inside(".st-toolbar__actions .st-button:not(.st-button--primary)", "まとめて選ぶ");
+    await inside(".st-toolbar__actions .st-button--primary", "写真を加える");
+
+    await page.getByRole("button", { name: "シリーズ", exact: true }).click();
+    await page.locator(".st-side__item--series", { hasText: "港の光" }).click();
+    await expect(page.locator(".st-title-input")).toHaveValue("港の光");
+    await inside(".st-toolbar__actions .st-seg", "大きさ");
+    await inside(".st-toolbar__actions .st-button", "まとめて選ぶ");
+    await inside(".st-toolbar__add .st-button:not(.st-button--primary)", "パソコンから取り込む");
+    await inside(".st-toolbar__add .st-button--primary", "写真の一覧から加える");
+    // 副題・言葉・ページの見せ方はたたんであり、最初の写真が1画面めに見えている。
+    await expect(page.getByRole("button", { name: /^言葉と設定/ })).toHaveAttribute("aria-expanded", "false");
+    const first = (await page.locator(".st-workspace--series .st-tile").first().boundingBox())!;
+    expect(first.y, "最初の写真の上端").toBeLessThan(height - 56);
   });
 });
 

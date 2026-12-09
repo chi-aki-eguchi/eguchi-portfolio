@@ -60,7 +60,12 @@ test("admin — 言葉を付ける › 題を書いて「保存して次へ」�
     const last = (await page.locator(".aw-fields").boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(dock.y + 1);
   } else {
-    await expect(page.locator(".admin-book__tabs")).toBeHidden();
+    // PC：上の帯に本体と同じ入口が出て、言葉が今の場所（以前は入口が無く「← 戻る」だけだった）。
+    const bar = page.locator(".admin-book__tabs");
+    await expect(bar.locator("a")).toHaveText(["写真", "シリーズ", "サイト", "言葉"]);
+    await expect(bar.locator("[aria-current=page]")).toHaveText("言葉");
+    await expect(bar.getByRole("link", { name: "シリーズ", exact: true })).toHaveAttribute("href", "/admin#series");
+    expect((await bar.boundingBox())!.y).toBeLessThan(80);
   }
 });
 

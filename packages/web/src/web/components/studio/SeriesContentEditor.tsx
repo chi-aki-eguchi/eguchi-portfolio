@@ -21,18 +21,23 @@ function initialDraft(series: StudioSeries, key: string): Draft {
   return { base, content: parseSeriesContent(base) ?? structuredClone(EMPTY_SERIES_CONTENT) };
 }
 
-export function SeriesContentEditor({ series, photos }: { series: StudioSeries; photos: StudioPhoto[] }) {
+export function SeriesContentEditor({ series, photos, onDirtyChange }: {
+  series: StudioSeries; photos: StudioPhoto[];
+  /** 未保存の下書きがあるか。シリーズの画面が、たたんだ欄の見出しに知らせを出すのに使う。 */
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const { refresh, remember, demoSeed } = useStudio();
   const key = `intro-draft:${demoSeed || "admin"}:${series.id}`;
   // Unknown future versions must not be silently overwritten by this editor.
   let readable = true;
   try { parseSeriesContent(series.content); } catch { readable = false; }
-  return readable ? <Editor key={key} series={series} photos={photos} storageKey={key} refresh={refresh} remember={remember} />
+  return readable ? <Editor key={key} series={series} photos={photos} storageKey={key} refresh={refresh} remember={remember} onDirtyChange={onDirtyChange} />
     : <p role="alert" className="st-note">{tx("この紹介ページの形式には未対応です。内容は保持されています。", "This introduction format is not supported. Its content has been preserved.")}</p>;
 }
-function Editor({ series, photos, storageKey, refresh, remember }: {
+function Editor({ series, photos, storageKey, refresh, remember, onDirtyChange }: {
   series: StudioSeries; photos: StudioPhoto[]; storageKey: string;
   refresh: ReturnType<typeof useStudio>["refresh"]; remember: ReturnType<typeof useStudio>["remember"];
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [draft, setDraft] = useState(() => initialDraft(series, storageKey));
   const [saving, setSaving] = useState(false);
@@ -56,6 +61,7 @@ function Editor({ series, photos, storageKey, refresh, remember }: {
       else sessionStorage.removeItem(storageKey);
     } catch { /* Browser close warning below still protects an active draft. */ }
   }, [draft, dirty, storageKey]);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };

@@ -1,10 +1,11 @@
 import { SeriesContentEditor } from "./SeriesContentEditor";
 import { buildPublicSiteHref } from "../../pages/admin-shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminPhotoSrc, usePersistentState } from "../../pages/admin-shared";
 import { applyWorkOrder, idsBetween, moveManyTo, moveTargetIndex } from "../../lib/work-order";
 import { seriesHref } from "../../lib/series-links";
+import { parseSeriesContent } from "../../../shared/series-content";
 import { StudioGrid, type GridSize } from "./StudioGrid";
 import { Inspector, type InspectorOrder } from "./Inspector";
 import {
@@ -421,6 +422,40 @@ function SeriesEditor({
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // ── 言葉と設定（たたんで写真の上に置く、2026-12-10） ──
+  // 以前は 副題・URL・言葉・棚・ページの見せ方 が写真の上に全部開いていて、写真の段は
+  // PC（1920×1080）で画面の下3分の1から、スマホ（390×664）では1画面半ほど下から始まっていた
+  // （オーナー「この管理画面ばり使いにくい」）。シリーズでいちばん触るのは写真なので、写真を先に見せる。
+  // 紹介ページとして見せているシリーズは、その中身がページの本体なので、開いた状態から始める。
+  const introPage = useMemo(() => {
+    try {
+      return parseSeriesContent(series.content)?.enabled === true;
+    } catch {
+      // 読めない形式は SeriesContentEditor が注意を出すので、隠さない。
+      return true;
+    }
+  }, [series.content]);
+  // 開け閉めは、このタブを開いているあいだ覚える（言葉を続けて直すとき、シリーズを移るたびに開け直さずに済む）。
+  // 次に管理画面を開いたときは、また写真から始まる。
+  const [rememberedOpen, setRememberedOpen] = usePersistentState<boolean>("studio:series-settings-open", false);
+  const [settingsOpen, setSettingsOpen] = useState(() => rememberedOpen || introPage || Boolean(demoSeed?.startsWith("intro-")));
+  const [introDirty, setIntroDirty] = useState(false);
+  const settingsTouched = useRef(false);
+  const onIntroDirty = useCallback((dirty: boolean) => {
+    setIntroDirty(dirty);
+    // 書きかけの下書きが残っているシリーズは、保存のボタンが見えるように開けておく。
+    // 自分でたたんだあとは開け直さない（見出しに知らせを出す）。
+    if (dirty && !settingsTouched.current) setSettingsOpen(true);
+  }, []);
+  const toggleSettings = () => {
+    settingsTouched.current = true;
+    setSettingsOpen(!settingsOpen);
+    setRememberedOpen(!settingsOpen);
+  };
+  const unsavedIntro = introDirty && !settingsOpen;
+  const settingsId = useId();
+  const statementLine = (series.statement ?? "").replace(/\s+/g, " ").trim();
   const remove = async () => {
     try {
       await deleteSeries(series.id);
@@ -468,77 +503,99 @@ function SeriesEditor({
               </a>
             </div>
           </div>
-          <div className="st-series-fields">
-            <label className="st-field">
-              <span className="st-field__label">{tx("副題", "Subtitle")}</span>
-              <input
-                className="st-input"
-                value={draft.subtitle}
-                onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
-                onBlur={() => void saveText()}
-              />
-            </label>
-            <label className="st-field">
-              <span className="st-field__label">URL</span>
-              <span className="st-url">
-                <span className="st-url__base">/{series.kind === "work" ? "work" : "series"}/</span>
+        </div>
+        <section className="st-fold" data-open={settingsOpen || undefined} aria-label={tx("言葉と設定", "Words and settings")}>
+          <button
+            type="button"
+            // admin-plain-section-trigger: 開いた開閉ボタンに掛かる一括の薄い地（styles.css）を、この行には付けない。
+            className="st-ax-btn st-fold__summary admin-plain-section-trigger"
+            aria-expanded={settingsOpen}
+            aria-controls={settingsId}
+            onClick={toggleSettings}
+          >
+            <span className="st-fold__mark" aria-hidden="true" />
+            <span className="st-fold__label">{tx("言葉と設定", "Words and settings")}</span>
+            {/* 右の1行は、中に何があるかの目安（言葉の書き出し）。読み上げでは見出しだけを読ませ、
+                未保存の下書きの知らせだけは読ませる。 */}
+            <span className="st-fold__hint" data-warn={unsavedIntro || undefined} aria-hidden={unsavedIntro ? undefined : true}>
+              {unsavedIntro
+                ? tx("紹介ページに未保存の下書きがあります", "The introduction has an unsaved draft")
+                : statementLine || tx("副題・言葉・URL・ページの見せ方", "Subtitle, statement, URL, page presentation")}
+            </span>
+          </button>
+          {/* たたんでも中身は消さない（打ちかけの言葉と、紹介ページの下書きを保つ）。 */}
+          <div id={settingsId} className="st-fold__body" hidden={!settingsOpen}>
+            <div className="st-series-fields">
+              <label className="st-field">
+                <span className="st-field__label">{tx("副題", "Subtitle")}</span>
                 <input
                   className="st-input"
-                  value={draft.slug}
-                  onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
+                  value={draft.subtitle}
+                  onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
                   onBlur={() => void saveText()}
-                  title={tx("変えると、前の URL ではページを開けなくなります。", "Changing this breaks links to the old URL.")}
                 />
+              </label>
+              <label className="st-field">
+                <span className="st-field__label">URL</span>
+                <span className="st-url">
+                  <span className="st-url__base">/{series.kind === "work" ? "work" : "series"}/</span>
+                  <input
+                    className="st-input"
+                    value={draft.slug}
+                    onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
+                    onBlur={() => void saveText()}
+                    title={tx("変えると、前の URL ではページを開けなくなります。", "Changing this breaks links to the old URL.")}
+                  />
+                </span>
+              </label>
+              <label className="st-field st-field--wide">
+                <span className="st-field__label">{tx("言葉（シリーズのページの最初に出ます）", "Statement (shown at the top of the series page)")}</span>
+                <textarea
+                  className="st-input st-input--area"
+                  rows={4}
+                  value={draft.statement}
+                  onChange={(e) => setDraft({ ...draft, statement: e.target.value })}
+                  onBlur={() => void saveText()}
+                />
+              </label>
+            </div>
+            <div className="st-series-head__save">
+              {/* 欄を離れると保存する。押し忘れて消える「保存する」ボタンは置かない。 */}
+              <span className="st-note" aria-live="polite">
+                {saving
+                  ? tx("保存しています…", "Saving…")
+                  : dirty
+                    ? tx("入力中 — 欄を離れると保存します", "Editing — saved when you leave the field")
+                    : ""}
               </span>
-            </label>
-            <label className="st-field st-field--wide">
-              <span className="st-field__label">{tx("言葉（シリーズのページの最初に出ます）", "Statement (shown at the top of the series page)")}</span>
-              <textarea
-                className="st-input st-input--area"
-                rows={4}
-                value={draft.statement}
-                onChange={(e) => setDraft({ ...draft, statement: e.target.value })}
-                onBlur={() => void saveText()}
-              />
-            </label>
+              <span className="st-series-head__spacer" />
+              <fieldset className="st-seg st-seg--small" aria-label={tx("棚", "Shelf")}>
+                <button
+                  type="button"
+                  className="st-ax-btn st-seg__item"
+                  aria-pressed={series.kind !== "work"}
+                  onClick={() => series.kind === "work" && void setField({ kind: "series" }, tx("棚", "shelf"), { kind: "work" })}
+                >
+                  {tx("シリーズ", "Series")}
+                </button>
+                <button
+                  type="button"
+                  className="st-ax-btn st-seg__item"
+                  aria-pressed={series.kind === "work"}
+                  onClick={() => series.kind !== "work" && void setField({ kind: "work" }, tx("棚", "shelf"), { kind: "series" })}
+                >
+                  {tx("単発の仕事", "Work")}
+                </button>
+              </fieldset>
+              {onOpenDetails && (
+                <button type="button" className="st-ax-btn st-link" onClick={onOpenDetails}>
+                  {tx("配色・並び順の上書き", "Colour and order overrides")}
+                </button>
+              )}
+            </div>
+            <SeriesContentEditor series={series} photos={photos} onDirtyChange={onIntroDirty} />
           </div>
-          <div className="st-series-head__save">
-            {/* 欄を離れると保存する。押し忘れて消える「保存する」ボタンは置かない。 */}
-            <span className="st-note" aria-live="polite">
-              {saving
-                ? tx("保存しています…", "Saving…")
-                : dirty
-                  ? tx("入力中 — 欄を離れると保存します", "Editing — saved when you leave the field")
-                  : ""}
-            </span>
-            <span className="st-series-head__spacer" />
-            <fieldset className="st-seg st-seg--small" aria-label={tx("棚", "Shelf")}>
-              <button
-                type="button"
-                className="st-ax-btn st-seg__item"
-                aria-pressed={series.kind !== "work"}
-                onClick={() => series.kind === "work" && void setField({ kind: "series" }, tx("棚", "shelf"), { kind: "work" })}
-              >
-                {tx("シリーズ", "Series")}
-              </button>
-              <button
-                type="button"
-                className="st-ax-btn st-seg__item"
-                aria-pressed={series.kind === "work"}
-                onClick={() => series.kind !== "work" && void setField({ kind: "work" }, tx("棚", "shelf"), { kind: "series" })}
-              >
-                {tx("単発の仕事", "Work")}
-              </button>
-            </fieldset>
-            {onOpenDetails && (
-              <button type="button" className="st-ax-btn st-link" onClick={onOpenDetails}>
-                {tx("配色・並び順の上書き", "Colour and order overrides")}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <SeriesContentEditor series={series} photos={photos} />
+        </section>
 
         <div className="st-toolbar">
           <div className="st-toolbar__title">
@@ -549,24 +606,30 @@ function SeriesEditor({
             </button>
           </div>
           <div className="st-toolbar__tools">
-            <fieldset className="st-seg st-seg--small" aria-label={tx("写真の大きさ", "Photo size")}>
-              {(["s", "m", "l"] as GridSize[]).map((k) => (
-                <button key={k} type="button" aria-pressed={size === k} className="st-ax-btn st-seg__item" onClick={() => setSize(k)}>
-                  {k === "s" ? tx("小", "S") : k === "m" ? tx("中", "M") : tx("大", "L")}
-                </button>
-              ))}
-            </fieldset>
-            <button type="button" className="st-ax-btn st-button" aria-pressed={pickMode} onClick={() => setPickMode((v) => !v)}>
-              {pickMode ? tx("選び終える", "Done") : tx("まとめて選ぶ", "Select")}
-            </button>
+            {/* スマホでは、大きさ・まとめて選ぶ の1行だけを上に残し、加える2つはその下に置く（2026-12-10）。
+                4つを1行に並べたままだと 390px に収まらず、左の2つが画面の外へ出ていた。 */}
+            <div className="st-toolbar__actions">
+              <fieldset className="st-seg st-seg--small" aria-label={tx("写真の大きさ", "Photo size")}>
+                {(["s", "m", "l"] as GridSize[]).map((k) => (
+                  <button key={k} type="button" aria-pressed={size === k} className="st-ax-btn st-seg__item" onClick={() => setSize(k)}>
+                    {k === "s" ? tx("小", "S") : k === "m" ? tx("中", "M") : tx("大", "L")}
+                  </button>
+                ))}
+              </fieldset>
+              <button type="button" className="st-ax-btn st-button" aria-pressed={pickMode} onClick={() => setPickMode((v) => !v)}>
+                {pickMode ? tx("選び終える", "Done") : tx("まとめて選ぶ", "Select")}
+              </button>
+            </div>
             {/* 加える入口は2つあるので、どこから加えるのかを言葉に出す（2026-09-30）。
                 以前は「新しく取り込む」「写真を加える」で違いが分からなかった。 */}
-            <button type="button" className="st-ax-btn st-button" onClick={() => fileInput.current?.click()} disabled={uploading}>
-              {tx("パソコンから取り込む", "Import from computer")}
-            </button>
-            <button type="button" className="st-ax-btn st-button st-button--primary" onClick={() => setPickerOpen(true)}>
-              {tx("写真の一覧から加える", "Add from your photos")}
-            </button>
+            <div className="st-toolbar__add">
+              <button type="button" className="st-ax-btn st-button" onClick={() => fileInput.current?.click()} disabled={uploading}>
+                {tx("パソコンから取り込む", "Import from computer")}
+              </button>
+              <button type="button" className="st-ax-btn st-button st-button--primary" onClick={() => setPickerOpen(true)}>
+                {tx("写真の一覧から加える", "Add from your photos")}
+              </button>
+            </div>
             <input
               ref={fileInput}
               type="file"
@@ -604,7 +667,10 @@ function SeriesEditor({
           reveal={reveal}
           empty={
             <p>
-              {tx("まだ写真がありません。「写真の一覧から加える」で選ぶか、ここへ写真を落としてください。", "No photos yet. Choose from your photos with “Add from your photos”, or drop photos here.")}
+              {tx(
+                "まだ写真がありません。新しい写真は「パソコンから取り込む」で、登録済みの写真は「写真の一覧から加える」で入れます。ここへ写真を落としても取り込めます。",
+                "No photos yet. Bring in new photos with “Import from computer”, or pick ones you already have with “Add from your photos”. You can also drop photos here.",
+              )}
             </p>
           }
         />

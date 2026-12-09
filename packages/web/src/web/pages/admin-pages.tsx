@@ -24,7 +24,7 @@ import {
   type ExhibitionRecord,
 } from "../../shared/exhibitions";
 import { isServiceOwnerSite } from "../../shared/service-visibility";
-import { AdminBottomBar, safeAdminFrom } from "../components/admin-book/AdminBottomBar";
+import { AdminEntryBar, safeAdminFrom } from "../components/admin-book/AdminEntryBar";
 import { DoorNames } from "../components/page-photos/DoorNames";
 import { ExhibitionCaptions, ExhibitionCopy, ExhibitionVisits } from "../components/page-photos/ExhibitionPanel";
 import { PagePhotoEditor } from "../components/page-photos/PagePhotoEditor";
@@ -319,9 +319,9 @@ export default function AdminPagesPage() {
 
   const frame = (body: React.ReactNode) => (
     <div className="pp-root">
+      {/* 入口（PC は上の帯、スマホは画面の下）。この画面は「サイト」の中の一部なので、サイトを現在地にする。 */}
+      <AdminEntryBar current="site" page="pages" />
       <div className="pp-page">{body}</div>
-      {/* スマホの下の入口。この画面は「サイト」の中の一部なので、サイトを現在地にする。 */}
-      <AdminBottomBar current="site" />
     </div>
   );
   if (auth === "checking" || settingsQ.isLoading || photosQ.isLoading || (auth === "ok" && heroQ.isLoading))

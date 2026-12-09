@@ -398,19 +398,23 @@ export function LibraryView({
               title={tx("題・ファイル名・カメラ・撮影年月（例 2025-10）で探せます", "Search by title, file name, camera or month (e.g. 2025-10)")}
               aria-label={tx("写真を探す", "Search photos")}
             />
-            <fieldset className="st-seg st-seg--small" aria-label={tx("写真の大きさ", "Photo size")}>
-              {(Object.keys(GRID_SIZES) as GridSize[]).map((k) => (
-                <button key={k} type="button" aria-pressed={size === k} className="st-ax-btn st-seg__item" onClick={() => setSize(k)}>
-                  {k === "s" ? tx("小", "S") : k === "m" ? tx("中", "M") : tx("大", "L")}
-                </button>
-              ))}
-            </fieldset>
-            <button type="button" className="st-ax-btn st-button" aria-pressed={pickMode} onClick={() => setPickMode((v) => !v)}>
-              {pickMode ? tx("選び終える", "Done") : tx("まとめて選ぶ", "Select")}
-            </button>
-            <button type="button" className="st-ax-btn st-button st-button--primary" onClick={() => fileInput.current?.click()} disabled={upload !== null}>
-              {tx("写真を加える", "Add photos")}
-            </button>
+            {/* 大きさ・まとめて選ぶ・写真を加える はひとかたまり（2026-12-10）。スマホではこの1行だけを
+                上に残し、題と探す欄は写真と一緒に流す。PC では今までどおり探す欄の右に並ぶ。 */}
+            <div className="st-toolbar__actions">
+              <fieldset className="st-seg st-seg--small" aria-label={tx("写真の大きさ", "Photo size")}>
+                {(Object.keys(GRID_SIZES) as GridSize[]).map((k) => (
+                  <button key={k} type="button" aria-pressed={size === k} className="st-ax-btn st-seg__item" onClick={() => setSize(k)}>
+                    {k === "s" ? tx("小", "S") : k === "m" ? tx("中", "M") : tx("大", "L")}
+                  </button>
+                ))}
+              </fieldset>
+              <button type="button" className="st-ax-btn st-button" aria-pressed={pickMode} onClick={() => setPickMode((v) => !v)}>
+                {pickMode ? tx("選び終える", "Done") : tx("まとめて選ぶ", "Select")}
+              </button>
+              <button type="button" className="st-ax-btn st-button st-button--primary" onClick={() => fileInput.current?.click()} disabled={upload !== null}>
+                {tx("写真を加える", "Add photos")}
+              </button>
+            </div>
             <input
               ref={fileInput}
               type="file"

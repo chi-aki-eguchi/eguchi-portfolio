@@ -19,6 +19,8 @@ async function editor(page: Page, api: SmokeApi, reject = false) {
   await page.goto("/admin");
   await page.getByRole("navigation", { name: "管理画面の入口" }).getByRole("button", { name: "シリーズ", exact: true }).click();
   await page.locator(".st-side__item").filter({ hasText: "写真のない組" }).click();
+  // 副題・言葉・ページの見せ方は「言葉と設定」の中（写真を先に見せるため、初めはたたんである）。
+  await page.getByRole("button", { name: /^言葉と設定/ }).click();
   const root = page.getByRole("region", { name: "紹介ページの編集" });
   await root.getByRole("button", { name: "紹介ページ", exact: true }).click();
   return { root, item, writes: () => writes };

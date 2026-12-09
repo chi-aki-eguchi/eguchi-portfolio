@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi, api, jsonOrThrow } from "../lib/api";
 import { assertOk } from "./admin-shared";
-import { AdminBottomBar, safeAdminFrom } from "../components/admin-book/AdminBottomBar";
+import { AdminEntryBar, safeAdminFrom } from "../components/admin-book/AdminEntryBar";
 import "../components/page-photos/page-photos.css";
 import "../components/admin-words/admin-words.css";
 
@@ -140,11 +140,11 @@ export default function AdminWordsPage() {
   };
 
   const frame = (body: React.ReactNode) => (
-    <div className="pp-root aw-root">
-      <div className="aw-page" ref={topRef}>
-        {body}
-      </div>
-      <AdminBottomBar current="words" />
+    // 「次へ」で先頭へ戻すときは、入口の帯（PC は画面の上）ごと見えるように、枠の先頭へ送る。
+    <div className="pp-root aw-root" ref={topRef}>
+      {/* 入口。PC は上の帯、スマホは画面の下に固定（admin-book.css）。 */}
+      <AdminEntryBar current="words" />
+      <div className="aw-page">{body}</div>
     </div>
   );
   if (auth === "checking" || (auth === "ok" && (photosQ.isLoading || queue === null) && !photosQ.isError && !(photosQ.data && photos.length === 0)))

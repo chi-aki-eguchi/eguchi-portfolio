@@ -585,7 +585,14 @@ test.describe("admin — ページの写真（選んで並べる）", () => {
       const sel = (await page.locator(".pp-selbar__in").boundingBox())!;
       expect(sel.y + sel.height).toBeLessThanOrEqual(barBox.y + 1);
     } else {
-      await expect(page.locator(".admin-book__tabs")).toBeHidden();
+      // PC：上の帯に本体と同じ入口が出て、サイトが今の場所。「その他」の中では、この画面に印が付く。
+      const bar = page.locator(".admin-book__tabs");
+      await expect(bar.locator("a")).toHaveText(["写真", "シリーズ", "サイト", "言葉"]);
+      await expect(bar.locator("[aria-current=page]")).toHaveText("サイト");
+      expect((await bar.boundingBox())!.y).toBeLessThan(80);
+      await page.getByRole("button", { name: "その他", exact: true }).click();
+      await expect(page.getByRole("link", { name: "ページの写真", exact: true })).toHaveAttribute("aria-current", "page");
+      await page.keyboard.press("Escape");
     }
   });
 

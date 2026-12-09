@@ -22,6 +22,18 @@ export type GridSize = keyof typeof GRID_SIZES;
  * - 左の列のシリーズへドラッグすると、そのシリーズに入る（DRAG_TYPE）
  * - ファイルを落とすと取り込む
  */
+/**
+ * スクロールする箱の上に貼り付く道具の帯の高さ（PC は帯ごと、スマホは 大きさ・まとめて選ぶ の1行）。
+ * 帯の無い所（写真を選ぶ窓など）では 0。
+ */
+function stickyBarHeight(scroller: HTMLElement): number {
+  let height = 0;
+  for (const el of scroller.querySelectorAll<HTMLElement>(".st-toolbar, .st-toolbar__actions")) {
+    if (getComputedStyle(el).position === "sticky") height = Math.max(height, el.offsetHeight);
+  }
+  return height;
+}
+
 export function StudioGrid({
   photos,
   size,
@@ -143,8 +155,11 @@ export function StudioGrid({
     if (!row || !scroller || !box) return;
     const offset = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
     const top = offset + row.top;
-    if (top < scroller.scrollTop || top + row.height > scroller.scrollTop + scroller.clientHeight)
-      scroller.scrollTo({ top: Math.max(0, top - 24) });
+    // 上に貼り付いている道具の帯の下は見えていない。帯のぶんを引かずに送ると、移った先の写真の上が
+    // 帯に隠れた（PC 1920×1080 で実測: 帯の下端 136px に対して写真の上端 88px。2026-12-10）。
+    const stuck = stickyBarHeight(scroller);
+    if (top < scroller.scrollTop + stuck || top + row.height > scroller.scrollTop + scroller.clientHeight)
+      scroller.scrollTo({ top: Math.max(0, top - stuck - (stuck ? 8 : 24)) });
     // 移ったときだけ送る（並びが変わるたびには送らない）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal]);

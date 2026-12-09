@@ -888,6 +888,21 @@
 /* 下の入口の「メニュー」はスマホだけ。 */
 .admin-book__barmenu { display: none; }
 
+/* 帯の幅が足りなくなったら、名前が先に縮む。入口と道具の字は折らない（2026-12-10）。
+   以前は入口のほうが縮み、字が「写／真」「シリー／ズ」と縦に折れて、「その他」が帯の外へ出ていた
+   （人工データの名前で、窓の幅 960px 以下。1920px の画面で窓を半分にした幅）。 */
+@media (min-width: 768px) {
+  .admin-book__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .admin-book__tabs,
+  .admin-book__quick,
+  .admin-book__menu-wrap { flex: none; }
+  .admin-book__tab,
+  .admin-book__menu { white-space: nowrap; }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .admin-book__bar { gap: 1.5rem; }
+}
+
 @media (max-width: 767px) {
   .admin-book__bar {
     flex-wrap: nowrap;
@@ -1036,18 +1051,38 @@
   .admin-book__tools[data-open] { animation: none; }
 }
 
-/* /admin/pages・/admin/words の下の入口（AdminBottomBar）。シェルの入口と同じ見た目で、
-   スマホだけ出す。この2画面は --bench-* を持たないので、ここで紙と墨から決める。 */
-.abar { display: none; }
+/* /admin/pages・/admin/words の入口（AdminEntryBar）。作りは本体の帯（.admin-book__bar）と同じで、
+   PC は上の帯、スマホは画面の下の入口になる（スマホは 2026-11-12、PC は 2026-12-10。それまで PC には
+   入口が無く「← 戻る」だけだった）。この2画面は --bench-* を持たないので、ここで紙と墨から決める。
+   帯は貼り付けない（文書の先頭に置く）。この2画面は文書ごと送る作りで、画面の上に貼り付く物を
+   それぞれ持っているので、帯まで貼り付けると重なる。 */
+.abar {
+  --bench-ink: var(--admin-ink);
+  --bench-quiet: color-mix(in srgb, var(--admin-ink) 66%, var(--admin-paper));
+  --bench-soft: color-mix(in srgb, var(--admin-paper) 97.5%, var(--admin-ink));
+  /* 書体・字間・行の高さは本体（admin-workbench.css の --admin-font-ui ほか）と同じ値にする。
+     本体と行き来しても、入口の位置が 1px も動かないように（1920px で実測して合わせた）。 */
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  letter-spacing: normal;
+  line-height: 1.85;
+}
+.abar .admin-book__name {
+  font-family: var(--font-ja, "Shippori Mincho", "Hiragino Mincho ProN", serif);
+  letter-spacing: 0.03em;
+}
+/* この2画面は a に「親の色」を、button に「親の書体と大きさ」を掛けている（.pp-root a ほか）。
+   入口は本体と同じ色・大きさにしたいので、ここで決め直す。以前はスマホで、今いない入口まで
+   墨色になり、「メニュー」だけ 15px と大きく出ていた。 */
+.abar .admin-book__tab { color: var(--bench-quiet); }
+.abar .admin-book__tab[aria-current="page"] { color: var(--bench-ink); }
+.abar .admin-book__tool[aria-current="page"] { font-weight: 600; }
+.abar a { text-decoration: none; }
+.abar button { font-family: inherit; letter-spacing: inherit; cursor: pointer; }
+/* 帯の右の2つは、押す所を 44px にする（字の位置は本体と同じ）。「言葉」の画面は、押す物を
+   どの幅でも 44px 以上にしてある（smoke の admin-words が確かめている）。 */
+.abar .admin-book__quick .admin-book__tool { display: inline-flex; align-items: center; min-height: 44px; }
+.abar .admin-book__menu { min-height: 44px; }
 @media (max-width: 767px) {
-  .abar {
-    --admin-tabbar: calc(56px + env(safe-area-inset-bottom, 0px));
-    --bench-ink: var(--admin-ink);
-    --bench-quiet: color-mix(in srgb, var(--admin-ink) 66%, var(--admin-paper));
-    --bench-soft: color-mix(in srgb, var(--admin-paper) 97.5%, var(--admin-ink));
-    display: block;
-  }
+  .abar { --admin-tabbar: calc(56px + env(safe-area-inset-bottom, 0px)); }
   .abar .admin-book__tools[data-open] { z-index: 80; }
 }
-.abar a { text-decoration: none; }
-.abar button { font: inherit; cursor: pointer; }

@@ -214,22 +214,37 @@
 .st-toolbar__tools > * {
   flex-shrink: 0;
 }
+/* 道具のかたまり（大きさ・まとめて選ぶ／加える）。PC では枠を持たず、中の物がそのまま帯に並ぶ。
+   スマホでの並べ方は下の 760px 以下。 */
+.st-toolbar__actions,
+.st-toolbar__add {
+  display: contents;
+}
+.st-toolbar__actions > *,
+.st-toolbar__add > * {
+  flex-shrink: 0;
+}
+/* シリーズの画面の道具には、縮んでくれる探す欄が無い。幅が足りないときは、2つのかたまり
+   （大きさ・まとめて選ぶ／取り込む・一覧から加える）のあいだで折り返す。以前は折り返さずに
+   左へはみ出し、「大きさ」が画面の外に出ていた（幅 768・820px と、幅 1181〜1264px で右の欄が
+   開いているときに実測。2026-12-10）。1行に収まる幅では、これまでと同じ並びのまま動かない。 */
+@media (min-width: 761px) {
+  .st-workspace--series .st-toolbar__tools {
+    flex-wrap: wrap;
+  }
+  .st-workspace--series .st-toolbar__actions,
+  .st-workspace--series .st-toolbar__add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+}
 .st-input.st-search {
   flex: 1 1 200px;
   width: auto;
   min-width: 120px;
   max-width: 320px;
-}
-@media (max-width: 640px) {
-  /* 狭い画面では探す欄を1行に。40vw では説明が途中で切れていた。 */
-  .st-toolbar__tools {
-    flex-wrap: wrap;
-  }
-  .st-input.st-search {
-    flex-basis: 100%;
-    max-width: none;
-    width: 100%;
-  }
 }
 
 .st-empty {
@@ -716,12 +731,10 @@
 
 /* ── シリーズの画面 ─────────────────────────────── */
 .st-series-head {
-  padding: 22px 0 8px;
+  padding: 22px 0 4px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  border-bottom: 1px solid var(--st-hair);
-  margin-bottom: 4px;
 }
 .st-series-head__row {
   display: flex;
@@ -782,6 +795,87 @@
 }
 .st-series-head__spacer {
   flex: 1;
+}
+
+/* ── 言葉と設定（シリーズの画面でたたむ欄、2026-12-10） ──
+   閉じているときは1行。押すとその場で開き、写真の段は下へ送られる。
+   題・公開の切り替え・写真はいつも見えていて、副題・URL・言葉・棚・ページの見せ方がこの中。 */
+.st-fold {
+  border-bottom: 1px solid var(--st-hair);
+  margin-bottom: 4px;
+}
+.st-fold__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+/* 開閉の印（閉じているときは右向き、開くと下向き）。 */
+.st-fold__mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 3px;
+  border-right: 1.5px solid var(--st-quiet);
+  border-bottom: 1.5px solid var(--st-quiet);
+  transform: rotate(-45deg);
+}
+.st-fold[data-open] .st-fold__mark {
+  margin: -4px 5px 0 2px;
+  transform: rotate(45deg);
+}
+.st-fold__label {
+  flex: none;
+  font-weight: 600;
+}
+/* 指で押したあとに hover が残る端末では、下線が付いたままになるので出さない。 */
+@media (hover: hover) {
+  .st-fold__summary:hover .st-fold__label {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+.st-fold__hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--st-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st-fold__hint[data-warn] {
+  color: var(--st-ink);
+}
+.st-fold[data-open] .st-fold__hint {
+  visibility: hidden;
+}
+.st-fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0 6px;
+}
+.st-fold__body[hidden] {
+  display: none;
+}
+/* 紹介ページの欄は、たたむ欄の中では左右の余白と上下の線を持たない（線は欄の下に1本ある）。 */
+.st-fold__body .intro-editor {
+  margin: 0;
+  padding-block: 18px 12px;
+  border-bottom: 0;
+}
+.st-fold__body .st-series-head__save {
+  padding-bottom: 0;
 }
 
 /* ── 通知・取り込み・窓 ─────────────────────────── */
@@ -931,6 +1025,7 @@
   .st-dialog__head .st-input.st-search {
     flex: 1 1 100%;
     width: 100%;
+    max-width: none;
   }
 }
 .st-dialog__head .st-input.st-search {
@@ -1118,7 +1213,6 @@
   .st-ax-btn.st-link,
   .st-series-head__actions .st-link { display: inline-flex; align-items: center; min-height: 44px; }
   /* 道具の行（大きさ・まとめて選ぶ・写真を加える）は、390px で1行に収める。 */
-  .st-toolbar__tools { gap: 6px; }
   .st-toolbar__tools .st-button { padding-inline: 12px; }
   .st-toolbar__tools .st-seg.st-seg--small .st-seg__item { min-width: 40px; padding-inline: 0; }
   .st-step .st-link,
@@ -1129,8 +1223,68 @@
    2行に折れていた（実測。大きさの切り替えに枠と間が付いて 360px になり、使える幅 342px を超えた）。
    押せる高さ 44px は保ち、横の余白だけ詰めて1行に収める。 */
 @media (max-width: 767px) {
-  .st-toolbar__tools { flex-wrap: nowrap; gap: 6px; }
+  .st-toolbar__tools { gap: 6px; }
   .st-toolbar__tools .st-seg.st-seg--small { gap: 3px; padding: 0; }
   .st-toolbar__tools .st-seg.st-seg--small .st-seg__item { min-width: 38px; padding-inline: 0; }
   .st-toolbar__tools .st-button { padding-inline: 10px; white-space: nowrap; }
+}
+
+/* 2026-12-10: スマホの道具の帯を組み直した。上の「1行に収める」は折り返しを止める形（nowrap）だったので、
+   あとから探す欄が入った写真の画面では探す欄が、4つ並ぶシリーズの画面では「大きさ」と「まとめて選ぶ」が、
+   右寄せのまま左へ画面の外に出ていた（390px で実測。探す欄は x=-99 から幅 120px）。
+   題と探す欄は写真と一緒に流し、上に残すのは 大きさ・まとめて選ぶ（写真の画面は「写真を加える」も）の1行だけ。
+   シリーズの画面の「加える」2つは、その下に半分ずつ置く。帯の枠は無くし、中の物を .st-main に直に並べる
+   （貼り付く行は、スクロールする箱の直下に置かないと帯が流れた時点で一緒に流れてしまう）。 */
+@media (max-width: 760px) {
+  .st-toolbar,
+  .st-toolbar__tools {
+    display: contents;
+  }
+  .st-toolbar__title {
+    padding: 16px 0 10px;
+  }
+  .st-toolbar .st-input.st-search {
+    display: block;
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0 0 2px;
+  }
+  /* 390px では1行に収まる（大きさ 138＋まとめて選ぶ 97＋写真を加える 98＋間 12＝345 ≦ 358）。
+     もっと狭い画面（360px など）では、収まらない物が次の行へ折り返す（画面の外へは出さない）。 */
+  .st-toolbar__actions {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0;
+    background: var(--st-paper);
+  }
+  .st-toolbar__actions > .st-button--primary {
+    margin-left: auto;
+  }
+  .st-toolbar__add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 0 12px;
+  }
+  .st-toolbar__add > .st-button {
+    flex: 1 1 auto;
+  }
+  /* たたんだ1行の「操作する」は、選んだあとに押すただ一つの入口なので、ボタンの形にする。
+     以前は隣の「選ぶのをやめる」と同じ灰色の文字で、押せる物に見えにくかった。 */
+  .st-inspector[data-collapsed] .st-inspector__toggle {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--st-ink);
+    color: var(--st-paper);
+    font-weight: 600;
+    text-decoration: none;
+  }
 }

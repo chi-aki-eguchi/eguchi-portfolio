@@ -270,6 +270,21 @@ describe("injectOgp robots policy", () => {
     expect(robotsOf(injectOgp(page, owner, "/exhibition/nope"))).toBe("noindex, nofollow");
   });
 
+  test("FILM は、江口秋の版にだけ在る。試しに置いているあいだは検索に出さない", () => {
+    const owner = { siteDesign: "develop", siteName: "江口秋", siteUrl: "https://akieguchi.com" };
+    const film = injectOgp(page, owner, "/film");
+    expect(film).toContain("<title>Film | ");
+    expect(film).toContain('content="江口秋がフィルムで撮った写真。コンタクトシートから一枚を選んで見るページ。"');
+    // 在るページ（共有はできる）。目次とサイトマップへ入れるまでは検索に出さない（shared/film.ts の FILM_LISTED）。
+    expect(robotsOf(film)).toBe("noindex, follow");
+    // ほかの人のサイト・版が違うサイトでは、無いページ。
+    const other = { siteDesign: "develop", siteName: "A", siteUrl: "https://someone-else.example" };
+    expect(injectOgp(page, other, "/film")).toContain("<title>Not Found | ");
+    expect(robotsOf(injectOgp(page, other, "/film"))).toBe("noindex, nofollow");
+    expect(injectOgp(page, { ...owner, siteDesign: "classic" }, "/film")).toContain("<title>Not Found | ");
+    expect(injectOgp(page, { ...owner, developTopStyle: "doors" }, "/film")).toContain("<title>Not Found | ");
+  });
+
   test("admin and unknown paths are noindex", () => {
     expect(robotsOf(injectOgp(page, {}, "/admin"))).toBe("noindex, nofollow");
     expect(robotsOf(injectOgp(page, {}, "/admin/login"))).toBe(

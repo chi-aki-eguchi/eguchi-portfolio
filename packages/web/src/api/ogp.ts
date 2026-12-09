@@ -1,6 +1,7 @@
 import { OWNER_SERVICE_TITLE } from "../shared/site-title";
 import { developDoorCopy, isDevelopDesignValue, isDevelopOnlyPath } from "../shared/develop-structure";
 import { EXHIBITION_LIST_PATH, EXHIBITION_NAV_LABEL, publicExhibitions } from "../shared/exhibitions";
+import { FILM_LISTED, FILM_PATH, FILM_TITLE, filmPageAvailable } from "../shared/film";
 import { portfolioPlans } from "../shared/portfolio-product";
 import {
   DEFAULT_SITE_URL as SITE_URL_DEFAULT,
@@ -135,6 +136,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/life": "Life",
   "/info": "Info",
   "/works": "Works",
+  // FILM（2026-12-09、shared/film.ts）。江口秋の版にだけ在る（下の filmMissing）。
+  [FILM_PATH]: FILM_TITLE,
   // 展示の一覧（2026-11-10、shared/exhibitions.ts）。1件のページの題は server.ts が渡す。
   [EXHIBITION_LIST_PATH]: EXHIBITION_NAV_LABEL,
   "/about": PAGE_TITLE.about,
@@ -216,6 +219,8 @@ function genericPageDescription(
       return `${name}が撮った日常の写真。`;
     case "/works":
       return `${name}の作品。シリーズ、展示、日常の写真。`;
+    case FILM_PATH:
+      return `${name}がフィルムで撮った写真。コンタクトシートから一枚を選んで見るページ。`;
     case "/en/about":
       return `${displayNameEnFrom(settings)}'s profile page.`;
     case "/en/contact":
@@ -634,6 +639,8 @@ export function injectOgp(
     "/tokyo",
     "/tokyo/en",
     "/tokyo/ja",
+    // FILM。江口秋の版にだけ在る（下の filmMissing）。
+    "/film",
     "/about",
     "/profile",
     "/contact",
@@ -673,10 +680,13 @@ export function injectOgp(
   const tokyoLang = tokyoLangFromPath(pathname);
   const tokyoMissing = tokyoLang !== null && !isServiceHost;
   const tokyoNames = { nameJa, nameEn: siteName, subtitle };
+  // FILM は江口秋の版にだけ在る（shared/film.ts）。ほかのサイトでは無いページ。
+  const filmMissing = pathname === FILM_PATH && !filmPageAvailable({ ...settings, siteUrl }, "");
   const isKnown =
     !developMissing &&
     !exhibitionListMissing &&
     !tokyoMissing &&
+    !filmMissing &&
     (KNOWN_ROUTES.includes(pathname) ||
       // 展示の1件のページ。在るときだけ server.ts が題を渡す。
       (pathname.startsWith(`${EXHIBITION_LIST_PATH}/`) && !!override?.title) ||
@@ -770,7 +780,8 @@ export function injectOgp(
   // Keep the admin app and unknown (404 fallback) paths out of search indexes so
   // junk URLs aren't indexed with the homepage's title (defence in depth with robots.txt).
   const explicitNoindex = override?.indexable === false;
-  const realPageNoindex = explicitNoindex;
+  // FILM は試しに置いているあいだ、検索に出さない（shared/film.ts の FILM_LISTED）。
+  const realPageNoindex = explicitNoindex || (pathname === FILM_PATH && !FILM_LISTED);
   if (
     pathname.startsWith("/admin") ||
     !isKnown ||

@@ -42,6 +42,8 @@ export const ROUTE_MODULES: Record<string, string> = {
   "/tokyo": "src/web/pages/tokyo.tsx",
   "/tokyo/en": "src/web/pages/tokyo.tsx",
   "/tokyo/ja": "src/web/pages/tokyo.tsx",
+  // FILM（2026-12-09、shared/film.ts）。
+  "/film": "src/web/pages/film.tsx",
   "/series": "src/web/pages/series.tsx",
   // Work の棚（2026-08-30）。シリーズと同じ部品なので、読む先も同じ。
   "/work": "src/web/pages/series.tsx",

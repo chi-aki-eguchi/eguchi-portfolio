@@ -17,6 +17,8 @@ import { api, jsonOrThrow } from "./lib/api";
 import { siteDesignFrom } from "./lib/book";
 import { EXHIBITION_NAV_LABEL, exhibitionDisplayTitle, publicExhibitions } from "../shared/exhibitions";
 import { isServiceOwnerSite } from "../shared/service-visibility";
+import { FILM_PATH, FILM_TITLE } from "../shared/film";
+import { usesAkiEdition } from "./components/develop/aki-edition";
 import type { TokyoLang } from "../shared/tokyo-shoot";
 
 // Lazy-load all pages — only the shell is eagerly loaded
@@ -33,6 +35,7 @@ const DevelopInfoPage = lazy(() => import("./pages/develop-info"));
 const WorksPage = lazy(() => import("./pages/works"));
 const ExhibitionListPage = lazy(() => import("./pages/exhibition-list"));
 const TokyoPage = lazy(() => import("./pages/tokyo"));
+const FilmPage = lazy(() => import("./pages/film"));
 const ServicePage = lazy(() => import("./pages/service"));
 const PortfolioGuidePage = lazy(() => import("./pages/portfolio-guide"));
 const ServiceConsultPage = lazy(() => import("./pages/service-consult"));
@@ -204,6 +207,29 @@ function TokyoRoute({ language }: { language: TokyoLang }) {
   );
 }
 
+/**
+ * FILM（2026-12-09、shared/film.ts）。江口秋の版にだけ在る。ほかのサイトでは
+ * 「見つかりませんでした」（サーバーも 404 を返す）。
+ * 在るかどうかは、枠（Layout が AkiFrame を出す条件）と同じ式で決める。枠の無いところに中身だけ出さない。
+ */
+function FilmRoute() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["settings"],
+    queryFn: async () => jsonOrThrow(await api.settings.$get()),
+  });
+  if (isLoading) return <PageFallback />;
+  if (!usesAkiEdition(data, FILM_PATH, window.location.hostname)) return <NotFoundPage />;
+  return (
+    <PageTransition>
+      <TitledRoute title={FILM_TITLE}>
+        <Suspense fallback={<PageFallback />}>
+          <FilmPage />
+        </Suspense>
+      </TitledRoute>
+    </PageTransition>
+  );
+}
+
 function App() {
   return (
     <Provider>
@@ -350,6 +376,11 @@ function App() {
           </Route>
           <Route path="/tokyo">
             <TokyoRoute language="zh-Hant" />
+          </Route>
+          <Route path="/film">
+            <Layout>
+              <FilmRoute />
+            </Layout>
           </Route>
           <Route path="/about">
             <Layout>

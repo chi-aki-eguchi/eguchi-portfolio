@@ -12,7 +12,7 @@ export function usesAkiEdition(settings: AkiSettings | undefined, path: string, 
     siteDesignFrom(settings.siteDesign) === "develop" &&
     developTopStyle(settings.developTopStyle) === "spread" &&
     isServiceOwnerSite(settings.siteUrl, host) &&
-    /^\/(?:|(?:works|gallery|portrait|life|info)|(?:photo|series|work|exhibition)(?:\/[^/]+)?)\/?$/.test(path)
+    /^\/(?:|(?:works|gallery|portrait|life|info|film)|(?:photo|series|work|exhibition)(?:\/[^/]+)?)\/?$/.test(path)
   );
 }
 

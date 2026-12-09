@@ -140,11 +140,22 @@ describe("app.tsx と各一覧の突き合わせ", () => {
 
   test("**公開ページを app.tsx へ足したら、SPA の経路一覧にも足す**（忘れると HTTP 404）", () => {
     // 新しい構成にだけ在る扉（/portrait など）は、その構成のサイトで 200 になること。
-    // オーナー本人の案内（/tokyo）は、本人のサイトで 200 になること。
+    // オーナー本人の案内（/tokyo）は、本人のサイトで 200 になること。FILM（/film）は、江口秋の版で 200 になること。
     const missing = publicPaths.filter(
-      (p) => htmlStatusForSpaPath(p, { developStructure: true, exhibitionFound: true, ownerSite: true }) !== 200,
+      (p) =>
+        htmlStatusForSpaPath(p, { developStructure: true, exhibitionFound: true, ownerSite: true, filmPage: true }) !==
+        200,
     );
     expect(missing).toEqual([]);
+  });
+
+  test("FILM は、江口秋の版にだけ在る（ほかのサイトでは 404）", () => {
+    expect(htmlStatusForSpaPath("/film", { filmPage: true })).toBe(200);
+    expect(htmlStatusForSpaPath("/film/", { filmPage: true })).toBe(200);
+    expect(htmlStatusForSpaPath("/film", {})).toBe(404);
+    // 本人のサイトでも、版（新しい構成・見開き）が違えば無い。
+    expect(htmlStatusForSpaPath("/film", { ownerSite: true, developStructure: true })).toBe(404);
+    expect(htmlStatusForSpaPath("/film/1", { filmPage: true })).toBe(404);
   });
 
   test("東京の撮影プランは、オーナー本人のサイトにだけ在る（3言語とも）", () => {

@@ -67,6 +67,7 @@ import {
   resolveServiceVisibility,
 } from "./shared/service-visibility";
 import { TOKYO_PATHS, tokyoLangFromPath, tokyoPhotoIds } from "./shared/tokyo-shoot";
+import { filmPageAvailable } from "./shared/film";
 import { PORTFOLIO_DISCOVERY_GUIDE } from "./shared/portfolio-guide";
 import {
   EXHIBITION_CARD_COOKIE,
@@ -865,7 +866,7 @@ if (
   /^\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(configuredPhotobookPath) &&
   canonicalPortfolioKitPath(configuredPhotobookPath) === configuredPhotobookPath &&
   htmlStatusForSpaPath(configuredPhotobookPath, {
-    ownerSite: true, developStructure: true, exhibitionFound: true,
+    ownerSite: true, developStructure: true, exhibitionFound: true, filmPage: true,
   }) === 404
 ) {
   privatePhotobookPaths.add(configuredPhotobookPath);
@@ -1361,6 +1362,7 @@ async function serveNonApi(request: Request, url: URL): Promise<Response> {
           developStructure: isDevelopDesignValue(settings.siteDesign),
           exhibitionFound,
           ownerSite: isServiceOwnerSite(siteUrlFrom(settings, publicOrigin), ""),
+          filmPage: filmPageAvailable({ ...settings, siteUrl: siteUrlFrom(settings, publicOrigin) }, ""),
         });
     // 実在するページにだけ本文を入れる。404 の <noscript> に本文と
     // リンクを並べると、無いページを「中身のあるページ」として配ることになる。

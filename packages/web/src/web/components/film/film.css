@@ -1,0 +1,671 @@
+/*
+ * FILM（/film、2026-12-09）。フィルムで撮った写真を、コンタクトシートと大きな一枚で見る。
+ * 試作は scratch/opening-lab-20261207/film8.html（十五）。動きの決まりは CLAUDE.md の FILM の項。
+ *
+ * 位置が動くのは、ブラウザのスクロール（フィルム・写真の送り）と、シートのコマと一枚をつなぐ
+ * 一回の移動だけ。スクリプトが毎コマ変えるのは濃さ（opacity）だけ（film-controller.ts）。
+ * 写真そのものには何も掛けない。地の色（白・黒）は江口秋の版の色を差し替える。
+ */
+
+/* このページのあいだは、頁を縦に送らない（下のフィルムと写真の送りは、それぞれの面が受ける）。 */
+html:has(.fm) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html:has(.fm),
+html:has(.fm) body,
+.aki-edition:has(.fm),
+.aki-edition:has(.fm) .aki-head {
+  transition:
+    background-color 0.7s cubic-bezier(0.3, 0.12, 0.22, 1),
+    color 0.7s cubic-bezier(0.3, 0.12, 0.22, 1);
+}
+/* 地を黒にしたとき。枠（名前・目次）も同じ地に乗せる。 */
+html:has(.fm.fm--dark),
+html:has(.fm.fm--dark) body {
+  background-color: #0b0b0a;
+  color-scheme: dark;
+}
+.aki-edition:has(.fm.fm--dark) {
+  --aki-paper: #0b0b0a;
+  --aki-ink: #e9e6df;
+  --aki-mute: #8e8b84;
+  --foreground-rgb: 233, 230, 223;
+  --background-rgb: 11, 11, 10;
+}
+.aki-edition:has(.fm.fm--dark) .aki-menu::backdrop {
+  background: rgb(11 11 10 / 82%);
+}
+
+.fm {
+  --paper: var(--aki-paper);
+  --ink: var(--aki-ink);
+  --mute: var(--aki-mute);
+  --line: rgba(42, 42, 40, 0.14);
+  --red: #c5372b;
+  --inset: var(--aki-inset);
+  --band: calc(var(--aki-band) + env(safe-area-inset-top, 0px));
+  --ease: cubic-bezier(0.3, 0.12, 0.22, 1);
+  --fw: 66px;
+  --fh: 44px;
+  --fp: 72px;
+  --pad: 159px;
+  --colw: 420px;
+  --bz: calc(var(--fh) + 82px + env(safe-area-inset-bottom, 0px));
+  color: var(--ink);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fm.fm--dark {
+  --line: rgba(255, 255, 255, 0.17);
+  --red: #dc4c3d;
+}
+.fm.fm--short {
+  --bz: calc(var(--fh) + 38px + env(safe-area-inset-bottom, 0px));
+}
+.fm,
+.fm * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.fm button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.fm img {
+  display: block;
+}
+.fm fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fm-mute {
+  color: var(--mute);
+}
+/* 帯の真ん中の題。名前と目次（AkiFrame）のあいだに置く。 */
+.fm-title {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 50%;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  height: var(--aki-band);
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 0.8125rem;
+  letter-spacing: 0.24em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 一枚 */
+.fm-stage {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--band);
+  bottom: var(--bz);
+}
+.fm--desk .fm-stage {
+  bottom: 0;
+  right: calc(var(--colw) + var(--inset) + 8px);
+}
+.fm-slide {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  opacity: 0;
+  will-change: opacity;
+  transition: background-color 0.7s var(--ease);
+}
+.fm-ph {
+  position: absolute;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.06);
+}
+.fm-ph img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.28s linear;
+  -webkit-user-drag: none;
+}
+.fm-ph img.is-ld {
+  opacity: 1;
+}
+.fm-ph img.is-now {
+  transition: none;
+}
+.fm-cap {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  gap: 1.1em;
+  align-items: baseline;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.7s var(--ease);
+}
+.fm-cap > span {
+  flex: 0 0 auto;
+}
+/* 長い作品名は、入るところで切る（カメラと番号は残す）。 */
+.fm-cap > span:first-child {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fm-cap .fm-mute {
+  font-size: 0.75rem;
+}
+.fm:not(.fm--ready) .fm-cap {
+  opacity: 0;
+}
+/* パソコン：まだ何も選んでいないときに、一枚の場所にある題 */
+.fm-lead {
+  display: none;
+  position: absolute;
+  left: clamp(24px, 4.5vw, 72px);
+  top: 43%;
+  transform: translateY(-50%);
+  margin: 0;
+  opacity: 0;
+  transition: opacity 1.1s var(--ease);
+}
+.fm--desk .fm-lead {
+  display: block;
+}
+.fm--ready .fm-lead {
+  opacity: 1;
+}
+.fm-lead-t {
+  margin: 0;
+  font-size: clamp(46px, 5.2vw, 84px);
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+.fm-lead-s {
+  margin: 1.5em 0 0;
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+}
+.fm-lead-h {
+  margin: 0.9em 0 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  color: var(--mute);
+}
+
+/* スマホ：写真の上の、見えない送り面（指で横に払うと一コマ進む） */
+.fm-pager {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--band);
+  bottom: var(--bz);
+  z-index: 5;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+}
+.fm-pager::-webkit-scrollbar,
+.fm-strip::-webkit-scrollbar,
+.fm-sheet-in::-webkit-scrollbar {
+  display: none;
+}
+.fm-pg {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.fm--desk .fm-pager,
+.fm--desk .fm-film {
+  display: none;
+}
+
+/* スマホ：下を通るフィルム */
+.fm-film {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* 左の余白は、制御（film-controller.ts）が画面の余白の実寸を読むためのもの。中の部品は自分で位置を決める。 */
+  padding-left: var(--inset);
+  height: var(--bz);
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 1s var(--ease);
+}
+.fm--ready .fm-film {
+  opacity: 1;
+}
+.fm-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--fh) + 36px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  outline: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 17%, #000 83%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 17%, #000 83%, transparent 100%);
+}
+.fm-track {
+  display: flex;
+  width: max-content;
+  padding: 22px 0 14px;
+}
+/* 最初と最後のコマも真ん中まで来るように。％の余白は Safari で端が切れるので、実寸の詰め物にする */
+.fm-track::before,
+.fm-track::after {
+  content: "";
+  flex: 0 0 var(--pad);
+}
+.fm .fm-fr {
+  position: relative;
+  flex: 0 0 var(--fp);
+  height: var(--fh);
+  display: grid;
+  place-items: center;
+  scroll-snap-align: center;
+}
+.fm-fi {
+  display: block;
+  width: calc(var(--fw) * var(--pw) / 100);
+  aspect-ratio: var(--a);
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.07);
+}
+.fm-fr[data-tick]::before {
+  content: attr(data-tick);
+  position: absolute;
+  left: 3px;
+  bottom: calc(100% + 7px);
+  font-size: 9.5px;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: var(--mute);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fm-fr[data-tick]::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  bottom: calc(100% + 1px);
+  width: 1px;
+  height: 4px;
+  background: var(--mute);
+  opacity: 0.5;
+}
+.fm-gate {
+  position: absolute;
+  left: 50%;
+  top: 17px;
+  width: calc(var(--fw) + 10px);
+  height: calc(var(--fh) + 10px);
+  margin-left: calc(var(--fw) / -2 - 5px);
+  border: 1px solid var(--ink);
+  opacity: 0.55;
+  pointer-events: none;
+  transition:
+    border-color 0.7s var(--ease),
+    opacity 0.3s;
+}
+/* キーボードで「いま見ているコマ」に止まったら、枠を濃くして知らせる（コマは枠の中にある）。 */
+.fm .fm-fr:focus-visible {
+  outline: 0;
+}
+.fm-strip:has(.fm-fr:focus-visible) ~ .fm-gate {
+  opacity: 1;
+  outline: 1px solid var(--ink);
+  outline-offset: 2px;
+}
+.fm-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--fh) + 36px);
+  height: 46px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  color: var(--mute);
+}
+.fm .fm-bar button,
+.fm .fm-sbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 15px 8px;
+}
+.fm-bar svg {
+  width: 13px;
+  height: 9px;
+  fill: currentColor;
+  opacity: 0.8;
+}
+.fm--short .fm-bar {
+  top: auto;
+  bottom: 100%;
+  left: auto;
+  right: calc(var(--inset) - 8px);
+  height: 34px;
+}
+.fm.fm--short .fm-bar button {
+  padding: 9px 8px;
+}
+/* 二つから選ぶ切り替え（地の色） */
+.fm-pair {
+  display: flex;
+  gap: 0.1em;
+  align-items: baseline;
+}
+.fm .fm-pair button {
+  padding: 15px 7px;
+}
+.fm-pair [aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.55em;
+}
+.fm-bar .fm-ground {
+  position: absolute;
+  right: calc(var(--inset) - 8px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+.fm--short .fm-bar .fm-ground {
+  position: static;
+  transform: none;
+  margin-left: 0.6em;
+}
+.fm.fm--short .fm-bar .fm-pair button {
+  padding: 9px 7px;
+}
+
+/* コンタクトシート（スマホは重ねて出す面、パソコンは右の列） */
+.fm-sheet {
+  position: fixed;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  transition:
+    background-color 0.7s var(--ease),
+    opacity 0.45s var(--ease),
+    visibility 0s;
+}
+.fm--strip .fm-sheet {
+  inset: var(--band) 0 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    background-color 0.7s var(--ease),
+    opacity 0.45s var(--ease),
+    visibility 0s 0.45s;
+}
+.fm--strip .fm-sheet.is-on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    background-color 0.7s var(--ease),
+    opacity 0.45s var(--ease),
+    visibility 0s;
+}
+.fm--strip .fm-sheet.is-still {
+  transition: none;
+}
+.fm--desk .fm-sheet {
+  right: var(--inset);
+  top: calc(var(--band) + 2px);
+  bottom: 12px;
+  width: var(--colw);
+  background: none;
+}
+.fm-sheet-in {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.fm-sheet-body {
+  position: relative;
+}
+.fm--strip .fm-sheet-body {
+  padding: 4px var(--inset) 12px;
+}
+.fm-sec h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: var(--hh);
+  margin: 0;
+  padding: 0 0 6px;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+}
+.fm-sec + .fm-sec h2 {
+  margin-top: var(--sg);
+}
+.fm-sec h2 small {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--mute);
+}
+.fm-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: var(--g);
+}
+.fm-c {
+  aspect-ratio: var(--ca);
+  display: grid;
+  place-items: center;
+}
+.fm .fm-f {
+  display: block;
+  width: calc(var(--pw) * 1%);
+  aspect-ratio: var(--a);
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.07);
+}
+@media (hover: hover) {
+  .fm--desk .fm-f:hover {
+    outline: 1px solid var(--ink);
+    outline-offset: 3px;
+  }
+}
+.fm .fm-f:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+.fm-f img,
+.fm-fi img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.45s var(--ease);
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.fm-f img.is-ld,
+.fm-fi img.is-ld {
+  opacity: 1;
+}
+.fm-sheet-body.is-wave .fm-c,
+.fm-sheet-body.is-wave h2 {
+  animation: fm-rise 0.7s var(--ease) both;
+  animation-delay: calc(var(--d) * 1ms);
+}
+@keyframes fm-rise {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* 赤丸：いま見ているコマの印 */
+/* 置く前は大きさを持たせない（SVG の既定の 300×150 が、シートを縦に送れる長さにしてしまう）。 */
+.fm-mk {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+}
+.fm-mk.is-on {
+  opacity: 1;
+}
+.fm-mk path {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 1.7px;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.fm-mk.is-on path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.5, 0, 0.3, 1);
+}
+.fm-mk.is-on.is-quick path {
+  transition-duration: 0.3s;
+}
+.fm-mk.is-on.is-still path {
+  transition: none;
+}
+.fm-sbar {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1.2em;
+  height: calc(52px + env(safe-area-inset-bottom, 0px));
+  padding: 0 calc(var(--inset) - 8px) env(safe-area-inset-bottom, 0px);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  color: var(--mute);
+  opacity: 0;
+  transition: opacity 0.8s var(--ease);
+}
+.fm--ready .fm-sbar {
+  opacity: 1;
+}
+.fm-sbar .fm-close {
+  color: var(--ink);
+}
+.fm .fm-sbar .fm-close[hidden] {
+  display: none;
+}
+.fm-sbar .fm-ground {
+  margin-right: auto;
+}
+.fm--desk .fm-sbar {
+  height: 34px;
+  padding: 0;
+  gap: 1em;
+}
+.fm.fm--desk .fm-sbar button {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.fm.fm--desk .fm-sbar .fm-close {
+  display: none;
+}
+.fm.fm--desk .fm-sbar .fm-ground button:first-child {
+  padding-left: 0;
+}
+
+/* シートのコマと大きな一枚をつなぐ一枚（移動のあいだだけ出す） */
+.fm .fm-fly {
+  position: fixed;
+  z-index: 40;
+  display: none;
+  max-width: none;
+  object-fit: cover;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  pointer-events: none;
+}
+/* 読み込み中・読めなかったとき */
+.fm-note {
+  position: fixed;
+  inset: var(--band) 0 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 0 var(--inset);
+  text-align: center;
+  color: var(--mute);
+}
+.fm .fm-note button {
+  min-height: 44px;
+  padding: 0 1rem;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.5em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-sheet-body.is-wave .fm-c,
+  .fm-sheet-body.is-wave h2 {
+    animation-duration: 0.01s;
+    animation-delay: 0s;
+  }
+}

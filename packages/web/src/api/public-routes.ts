@@ -1,5 +1,6 @@
 import { isDevelopOnlyPath } from "../shared/develop-structure";
 import { EXHIBITION_LIST_PATH, exhibitionSlugFromPath } from "../shared/exhibitions";
+import { isFilmPath } from "../shared/film";
 import { tokyoLangFromPath } from "../shared/tokyo-shoot";
 
 const SPA_STATIC_PATHS = new Set([
@@ -122,6 +123,7 @@ export function isKnownSpaPath(pathname: string): boolean {
   return (
     SPA_STATIC_PATHS.has(normalized) ||
     isTokyoShootPath(normalized) ||
+    isFilmPath(normalized) ||
     isExhibitionPath(normalized) ||
     isSeriesDetailPath(normalized) ||
     isPhotoDetailPath(normalized)
@@ -139,11 +141,15 @@ export function htmlStatusForSpaPath(
     exhibitionFound?: boolean;
     /** オーナー本人のサイト（akieguchi.com）か。本人の撮影プランのページはここにだけ在る。 */
     ownerSite?: boolean;
+    /** FILM のページが在るサイトか（shared/film.ts の filmPageAvailable）。 */
+    filmPage?: boolean;
   } = {},
 ): number {
   const normalized = normalizeSpaPathname(pathname);
   // 東京の撮影プランはオーナー本人の案内。Portfolio Kit を買った人のサイトでは無いページ。
   if (isTokyoShootPath(normalized)) return options.ownerSite ? 200 : 404;
+  // FILM は江口秋の版にだけ在る（shared/film.ts）。
+  if (isFilmPath(normalized)) return options.filmPage ? 200 : 404;
   // `/portrait`・`/life`・`/info` は新しい構成のサイトにだけ在る。今までの構成の
   // サイトでは、無いページを 200 で返さない。
   if (isDevelopOnlyPath(normalized)) return options.developStructure ? 200 : 404;

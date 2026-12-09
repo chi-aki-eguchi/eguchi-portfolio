@@ -31,4 +31,5 @@
 ## 公開確認
 
 pushの条件と承認はルート `AGENTS.md` に従う。送るcommit一覧と実行した検証を確認し、デプロイ後は `/api/health` のbuild、対象画面、必要な画像を確認する。
+文書だけのcommit（`task.md`・`docs/` など）はRailwayが反映を省き、buildは最後の製品commitのまま変わらない。GitHubのcommitの状態に `No deployment needed - watched paths not modified` と出る（`gh api repos/<owner>/<repo>/commits/<sha>/status`、2026-12-09 に確認）。buildが切り替わるのを待たない。
 戻し方は [rollback-guide.md](rollback-guide.md)。検証済みのローカル変更と、本番で確認できた内容を分けて報告する。

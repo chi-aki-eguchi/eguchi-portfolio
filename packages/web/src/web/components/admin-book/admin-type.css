@@ -1,0 +1,12 @@
+/* 管理画面の英字（2026-12-10 三回目）。試作「一冊の写真集」と同じ Cormorant Infant（公開サイトの Aki Latin と
+   同じファイル）を、数字を外して使う。この書体の数字は小文字の高さの旧式の数字だけで（並び数字に切り替える
+   機能が無い）、「1つ前へ」の 1 が「ı」に見えた。数字と和文は Shippori Mincho（admin-type.ts が読み込む）。
+   管理画面の中（admin-book.css の --aki-serif ほか）と、ログイン画面で使う。 */
+@font-face {
+  font-family: "Aki Admin Latin";
+  src: url("/fonts/aki/cormorant-infant-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  size-adjust: 108%;
+  unicode-range: U+0020-002F, U+003A-007E, U+00A0-00FF, U+2010-2015, U+2018-201D, U+2026;
+}

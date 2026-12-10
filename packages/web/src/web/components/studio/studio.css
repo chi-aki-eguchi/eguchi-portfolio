@@ -1744,6 +1744,23 @@
   .st-toolbar__add > .st-button {
     flex: 1 1 auto;
   }
+  /* 三回目（本の言葉）: 行の頭の言葉は、題と同じ左の端から始める。押せる幅 44px のための左右の 15px
+     （.st-seg--small）は残し、選ぶ物ごと左の余白へ出す（本番 448px で実測。「小」「公開」の字が題より
+     16px 右から始まっていた）。出すのは .st-main の左の余白（14px）まで。15px 出すと押せる所が画面の外へ
+     1px はみ出した（smoke admin-studio「大きさの左端」）。字は題より 1px 右になる。
+     「加える」2つは半分ずつに伸ばさず、言葉の幅のまま左から並べる
+     （伸ばすと字が枠の真ん中に寄り、上の行と左の端が揃わない）。 */
+  .st-toolbar__actions > .st-seg--small:first-child,
+  .st-series-head__actions > .st-seg--small:first-child {
+    margin-left: -14px;
+  }
+  .st-toolbar__add {
+    gap: 0 26px;
+  }
+  .st-toolbar__add > .st-button {
+    flex: 0 0 auto;
+    padding-inline: 0;
+  }
   /* たたんだ1行の「操作する」は、選んだあとに押すただ一つの入口なので、ボタンの形にする。
      以前は隣の「選ぶのをやめる」と同じ灰色の文字で、押せる物に見えにくかった。 */
   .st-inspector[data-collapsed] .st-inspector__toggle {

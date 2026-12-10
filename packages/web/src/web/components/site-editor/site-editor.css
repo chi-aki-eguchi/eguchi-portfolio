@@ -1,5 +1,7 @@
 /* 管理画面「サイト」（2026-09-29 作り直し）。公開サイトを大きく見ながら直す。
-   色は adminThemeFromSettings の紙と墨。箱と罫線を減らし、面の濃淡と文字の大きさで分ける。 */
+   色は adminThemeFromSettings の紙と墨。箱と罫線を減らし、面の濃淡と文字の大きさで分ける。
+   2026-12-10 三回目: 写真・シリーズの画面と同じ本の言葉にする（明朝と欧文・広い字間・箱を使わず細い罫と下線）。
+   字は管理画面の根（admin-book.css の --admin-font-ui）から届く。 */
 
 .se-frame {
   display: flex;
@@ -24,7 +26,7 @@
   gap: 1.5rem;
   padding: 0 24px;
   height: 48px;
-  border-bottom: 1px solid var(--admin-line);
+  border-bottom: 1px solid rgba(var(--admin-ink-rgb), 0.08);
   background: var(--admin-paper);
 }
 .se-bar__pages { display: flex; gap: 0.25rem; height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -37,30 +39,34 @@
   align-items: center;
   height: 100%;
   padding: 0 12px;
-  font-size: 14px;
-  letter-spacing: 0.02em;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.2em;
   color: var(--bench-quiet, var(--admin-muted));
   background: none;
   border: 0;
   cursor: pointer;
+  transition: color 0.16s ease;
 }
 .se-bar__page:hover,
 .se-bar__mode:hover { color: var(--admin-ink); }
 .se-bar__page[aria-current="page"],
 .se-bar__mode[aria-pressed="true"] { color: var(--admin-ink); }
+/* いまのページは、上の帯と同じく字の下の細い線（字間の最後のぶんは引かない）。 */
 .se-bar__page[aria-current="page"]::after,
 .se-bar__mode[aria-pressed="true"]::after {
   content: "";
   position: absolute;
   left: 12px;
-  right: 12px;
-  bottom: -1px;
-  height: 2px;
+  right: calc(12px + 0.2em);
+  top: calc(50% + 0.5em + 6px);
+  height: 1px;
   background: var(--admin-ink);
 }
 .se-bar__more { margin-left: auto; display: flex; gap: 0.25rem; height: 100%; }
 .se-bar__mode { gap: 7px; }
-.se-bar__mode svg { opacity: 0.75; }
+/* 印の絵は出さない（試作の本と同じく、言葉だけで並べる）。 */
+.se-bar__mode svg { display: none; }
 /* 管理画面の共通のボタン指定（押している状態の塗り）より、帯の見た目を優先する。 */
 .admin-atelier.admin-workbench.admin-studio .se-bar .se-bar__page,
 .admin-atelier.admin-workbench.admin-studio .se-bar .se-bar__mode,
@@ -74,32 +80,41 @@
 /* ── 右の欄 ─────────────────────────────── */
 .se-panel { display: flex; flex-direction: column; gap: 0; }
 .se-search { padding: 0 0 18px; }
-.se-search input {
+/* 探す欄は下の線だけ（写真の画面の探す欄と同じ）。共通の入力欄の決まり（!important）より強く書く。 */
+.admin-atelier .se-search.se-search input {
   width: 100%;
   min-height: var(--admin-field-h);
-  padding: 0 12px;
+  padding: 0 1px;
   font-size: var(--admin-field-fs);
+  letter-spacing: 0.1em;
   color: var(--admin-ink);
-  background: var(--admin-field-bg);
-  border: 1px solid var(--admin-field-border);
-  border-radius: 8px;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(var(--admin-ink-rgb), 0.32) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
-.se-search input:focus { outline: 2px solid var(--admin-accent); outline-offset: 1px; border-color: var(--admin-ink); }
+.admin-atelier .se-search.se-search input:focus {
+  outline: none !important;
+  border-bottom-color: var(--admin-ink) !important;
+  box-shadow: 0 1px 0 var(--admin-ink) !important;
+}
 .se-panel__head { margin: 4px 0 14px; }
 /* 画面の題は 22px（PC 24px）・太さ 600。以前は 21px・400 で、欄の名前と並ぶと段が見えなかった（2026-11-12）。 */
 .se-panel__title {
   margin: 0;
-  font-family: var(--font-ja, "Shippori Mincho", "Hiragino Mincho ProN", serif);
-  font-size: var(--admin-text-page);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.4;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
   color: var(--admin-ink);
 }
-.se-panel__lede { margin: 6px 0 0; font-size: var(--admin-text-note); line-height: 1.7; color: var(--admin-muted); }
-.se-panel__empty { display: block; padding: 8px 0; font-size: var(--admin-text-note); line-height: 1.7; color: var(--admin-muted); }
+.se-panel__lede { margin: 6px 0 0; font-size: 11.5px; letter-spacing: 0.1em; line-height: 1.9; color: var(--admin-muted); }
+.se-panel__empty { display: block; padding: 8px 0; font-size: 12px; letter-spacing: 0.08em; line-height: 1.9; color: var(--admin-muted); }
 
-/* 部分の一覧は1枚の面に載せ、行の間を罫で分ける。行は 56px 以上（以前は罫も面も無く、押せる行に見えなかった）。 */
+/* 部分の一覧は本の目次のように、行の間を細い罫で分ける（三回目。白い面と角丸の枠はやめた）。
+   行は 56px 以上。押せることは、右の「›」と、触れたときの名前の下線で示す。 */
 .se-parts {
   list-style: none;
   margin: 0;
@@ -107,19 +122,21 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--admin-surface);
-  border: 1px solid var(--admin-line);
-  border-radius: 10px;
+  background: none;
+  border: 0;
+  border-top: 1px solid rgba(var(--admin-ink-rgb), 0.1);
+  border-bottom: 1px solid rgba(var(--admin-ink-rgb), 0.1);
+  border-radius: 0;
 }
 .se-part {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 20px;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
   grid-template-rows: auto auto;
   column-gap: 14px;
   align-items: center;
   width: 100%;
   min-height: 64px;
-  padding: 10px 14px;
+  padding: 12px 2px;
   text-align: left;
   color: var(--admin-ink);
   background: none;
@@ -129,47 +146,68 @@
   transition: background-color 140ms ease;
 }
 .se-parts > li + li > .se-part,
-.se-parts > .se-part + .se-part { border-top: 1px solid var(--admin-line); }
+.se-parts > .se-part + .se-part { border-top: 1px solid rgba(var(--admin-ink-rgb), 0.1); }
 .se-part:hover,
-.se-part:focus-visible { background: var(--admin-paper-soft); }
+.se-part:focus-visible { background: none; }
+/* 印の絵は、箱に入れず小さく控えめに（拾い読みの目印として残す。2026-09-29）。 */
 .se-part__icon {
   grid-column: 1;
   grid-row: 1 / span 2;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  color: var(--admin-ink);
-  background: var(--admin-paper-soft);
-  box-shadow: inset 0 0 0 1px var(--admin-line);
-  transition: background-color 140ms ease, color 140ms ease;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  color: var(--admin-muted);
+  background: none;
+  box-shadow: none;
+  transition: color 140ms ease;
 }
-.se-part:hover .se-part__icon,
-.se-part:focus-visible .se-part__icon { background: var(--admin-paper); }
+.se-part__icon svg { width: 16px; height: 16px; stroke-width: 1.4; }
+.se-part:focus-visible .se-part__icon { color: var(--admin-ink); background: none; }
 .se-part__label {
   grid-column: 2;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
-  line-height: 1.45;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
   align-self: end;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 6px;
+  transition: text-decoration-color 140ms ease;
 }
-.se-part__note { grid-column: 2; font-size: var(--admin-text-note); line-height: 1.55; color: var(--admin-muted); align-self: start; }
+.se-part:focus-visible .se-part__label { text-decoration-color: currentColor; }
+.se-part__note { grid-column: 2; font-size: 11.5px; letter-spacing: 0.08em; line-height: 1.75; color: var(--admin-muted); align-self: start; }
 .se-part:not(:has(.se-part__note)) .se-part__label { grid-row: 1 / span 2; align-self: center; }
 .se-part__go {
   grid-column: 3;
   grid-row: 1 / span 2;
   align-self: center;
-  font-size: 24px;
+  font-size: 18px;
   line-height: 1;
   color: var(--admin-ink);
-  opacity: 0.55;
+  opacity: 0.4;
   transition: transform 140ms ease, opacity 140ms ease;
 }
-.se-part:hover .se-part__go { opacity: 1; transform: translateX(2px); }
+/* 触れたときの印（印の絵が墨・名前の下の線・「›」が少し右へ）は、マウスのある画面だけ。
+   指で押す画面では、押した行に印が残ったままになっていた（スマホの「そのほか」で実測、2026-12-10）。 */
+@media (hover: hover) {
+  .se-part:hover .se-part__icon { color: var(--admin-ink); background: none; }
+  .se-part:hover .se-part__label { text-decoration-color: currentColor; }
+  .se-part:hover .se-part__go { opacity: 1; transform: translateX(2px); }
+}
+/* 「↗」（ほかの画面へ）・「↩」（ほかの場所の設定）は字の形が大きいので、「›」と同じ大きさに見えるよう小さく。 */
+.se-part:is([data-site-row="away"], [data-site-row="ref"]) .se-part__go { font-size: 12px; }
+/* 共通の「ボタンに触れたら薄い地」（styles.css、0,7,1 の !important）は、この画面の目次の行と帯の言葉には
+   使わない。触れたことは字の色と下の線で返す（三回目）。 */
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier :is(.se-parts, .se-bar) button:hover {
+  background-color: transparent !important;
+}
 .se-part__changed { width: 7px; height: 7px; border-radius: 50%; background: var(--admin-accent); }
 
 /* 部分を開いているときの見出し */
@@ -182,7 +220,9 @@
   min-height: 44px;
   margin: -12px 0 2px -2px;
   padding: 0 2px;
-  font-size: var(--admin-text-body);
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
   color: var(--admin-muted);
   background: none;
   border: 0;
@@ -191,22 +231,24 @@
 .se-part-head__back:hover { color: var(--admin-ink); }
 .se-part-head__title {
   margin: 0;
-  font-family: var(--font-ja, "Shippori Mincho", "Hiragino Mincho ProN", serif);
-  font-size: var(--admin-text-page);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.4;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
   color: var(--admin-ink);
 }
-.se-part-head__note { margin: 6px 0 0; font-size: var(--admin-text-note); line-height: 1.7; color: var(--admin-muted); }
+.se-part-head__note { margin: 6px 0 0; font-size: 11.5px; letter-spacing: 0.1em; line-height: 1.9; color: var(--admin-muted); }
 .se-part-head__links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 10px; }
 .se-part-head__link {
   min-height: 44px;
   padding: 0;
-  font-size: var(--admin-text-body);
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
   color: var(--admin-ink);
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-underline-offset: 6px;
   text-decoration-color: rgba(var(--admin-ink-rgb), 0.3);
   background: none;
   border: 0;
@@ -246,15 +288,16 @@
 .admin-atelier .admin-settings-workspace[data-visual="overview"] [data-settings-section],
 .admin-atelier .admin-settings-workspace[data-visual="overview"] .admin-book-unused,
 .admin-atelier .admin-settings-workspace[data-visual="overview"] .admin-settings-save-panel-empty { display: none; }
-/* 設定のまとまりは面にする（2026-11-12）。紙より明るい面・角 10px・内側 16px・面の間 12px・面の中の欄の間 16px。
-   以前は罫と余白だけで、どこからどこまでが1まとまりか見えなかった。 */
+/* 設定のまとまり。2026-11-12 は紙より明るい面・角 10px にした（罫と余白だけでは、どこからどこまでが
+   1まとまりか見えなかった）。三回目（2026-12-10）は面をやめ、本の節のように上の細い罫と広い間で分ける。 */
 .admin-atelier .admin-settings-workspace[data-visual] .admin-settings-section[data-settings-section] {
-  padding: 16px;
-  background: var(--admin-surface);
-  border: 1px solid var(--admin-line) !important;
-  border-radius: 10px;
+  padding: 20px 0 24px;
+  background: none;
+  border: 0 !important;
+  border-top: 1px solid rgba(var(--admin-ink-rgb), 0.12) !important;
+  border-radius: 0;
 }
-.admin-atelier .admin-settings-workspace[data-visual] .admin-settings-section[data-settings-section] + .admin-settings-section[data-settings-section] { margin-top: 12px; }
+.admin-atelier .admin-settings-workspace[data-visual] .admin-settings-section[data-settings-section] + .admin-settings-section[data-settings-section] { margin-top: 0; }
 /* 本文の下 40px・上 8px（pb-10 pt-2）は面の内側 16px に置き換える。欄の間の gap-6（24px）は 16px へ。
    中の囲い（overflow:hidden）は欄のフォーカスの輪を切るので、4px の余白で逃がす。 */
 .admin-atelier .admin-settings-workspace[data-visual] .admin-settings-section[data-settings-section] > div > div { margin: -4px; padding: 4px; }
@@ -313,9 +356,10 @@
   display: flex;
 }
 .admin-atelier.admin-workbench.admin-studio .studio-preview[data-compact] .studio-preview-stage { padding: 28px 32px 88px; }
+/* 公開サイトの頁は、机に置いた刷りのように。角は立て（2px）、影は控えめに（三回目）。 */
 .admin-atelier.admin-workbench.admin-studio .studio-preview[data-compact] .studio-preview-frame {
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 18px 48px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 14px 40px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 .admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float {
   position: absolute;
@@ -328,13 +372,14 @@
   gap: 2px;
   min-height: 0;
   margin: 0;
-  padding: 5px;
+  padding: 0;
   white-space: nowrap;
   color: var(--admin-muted);
-  background: var(--admin-paper);
-  border: 1px solid var(--admin-line);
-  border-radius: 999px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+  /* 三回目: 丸い面と影をやめ、刷りの下の添え書きのように言葉を並べる（頁の下の余白に置くので、頁には重ならない）。 */
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 .admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float .studio-preview-devices {
   display: flex;
@@ -353,27 +398,41 @@
   min-width: 36px;
   min-height: 36px;
   margin: 0;
-  padding: 0 14px;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  text-decoration: none;
+  padding: 0 11px;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  text-decoration-color: transparent;
   color: var(--admin-muted);
   background: transparent !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
   opacity: 1;
+  transition: color 0.16s ease, text-decoration-color 0.16s ease;
 }
 .admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float .studio-history-controls button,
 .admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float > button { padding: 0; width: 36px; }
-.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float :is(button, a):hover:not(:disabled) { color: var(--admin-ink); background: var(--admin-paper-soft) !important; }
+.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float :is(button, a):hover:not(:disabled) { color: var(--admin-ink); background: transparent !important; }
+/* 帯の言葉は、ふだん控えめな色（共通のボタンの「墨の字」は !important なので、それより強く書く）、触れると墨。 */
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float :is(button, a, .studio-preview-public) { color: var(--admin-muted) !important; }
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float :is(button, a):hover:not(:disabled) { color: var(--admin-ink) !important; background: transparent !important; }
 .admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float button:disabled { opacity: 0.3; cursor: default; }
-.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float .studio-preview-devices button[aria-pressed="true"] {
-  color: var(--admin-ink);
-  background: var(--admin-paper-deep) !important;
+/* 選んでいる幅は墨の字と下の線（共通の「押された状態」の薄い地、0,8,1 の !important より強く書く）。 */
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float .studio-preview-devices button[aria-pressed="true"] {
+  color: var(--admin-ink) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-decoration-color: currentColor;
 }
+/* 幅の印の絵は出さない（言葉だけ）。公開サイトへの入口は、上の帯の「サイトを見る ↗」と同じ矢印。 */
+.studio-preview-float .studio-preview-devices svg,
+.studio-preview-float .studio-preview-public svg { display: none; }
+.studio-preview-float .studio-preview-public::after { content: "↗"; content: "↗" / ""; font-size: 11px; letter-spacing: 0; }
 .admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float span.studio-preview-public { opacity: 0.45; cursor: not-allowed; }
-.studio-preview-float__sep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--admin-line); }
+.studio-preview-float__sep { flex: none; width: 1px; height: 12px; margin: 0 6px; background: rgba(var(--admin-ink-rgb), 0.2); }
 
 @media (min-width: 900px) {
   /* 元に戻す・やり直すはプレビューの帯へ移した。右の欄の上の段は要らない。 */
@@ -391,27 +450,12 @@
     padding: 5px 16px;
     justify-content: space-between;
   }
+  /* 「編集／プレビュー」は言葉を並べ、選んでいる方に下の線（三回目。丸い切り替えをやめた。言葉の形は下の .se-bar__view の節）。 */
   .admin-atelier.admin-workbench.admin-studio .admin-settings-workspace[data-visual] .admin-settings-mobile-current__view-switch {
-    gap: 2px;
-    padding: 3px;
-    border-radius: 999px;
-    background: var(--admin-paper-deep);
-  }
-  .admin-atelier.admin-workbench.admin-studio .admin-settings-workspace[data-visual] .admin-settings-mobile-current__view-switch > button {
-    min-width: 5.5em;
-    min-height: 44px;
-    padding: 0 18px;
-    font-size: var(--admin-text-body);
-    color: var(--admin-muted);
-    background: transparent !important;
-    border: 0 !important;
-    border-radius: 999px !important;
-    box-shadow: none !important;
-  }
-  .admin-atelier.admin-workbench.admin-studio .admin-settings-workspace[data-visual] .admin-settings-mobile-current__view-switch > button[aria-pressed="true"] {
-    color: var(--admin-ink);
-    background: var(--admin-paper) !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
   }
   /* スマホのプレビューでは、帯を下に固定しない（指の届く所に操作が重なる）。 */
   .admin-atelier.admin-workbench.admin-studio .studio-preview[data-compact] .studio-preview-stage { padding: 16px 16px 84px; }
@@ -431,17 +475,18 @@
   max-width: 220px;
   min-height: 36px;
   margin: 0;
-  padding: 0 28px 0 14px !important;
-  font-size: 13px;
+  padding: 0 28px 0 11px !important;
+  font-size: 12.5px;
+  letter-spacing: 0.1em;
   color: var(--admin-ink);
   text-overflow: ellipsis;
   background-color: transparent !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
   cursor: pointer;
 }
-.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float .studio-preview-float__page:hover { background-color: var(--admin-paper-soft) !important; }
+.admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float .studio-preview-float__page:hover { background-color: transparent !important; }
 @media (max-width: 899px) {
   .admin-atelier.admin-workbench.admin-studio .studio-preview .studio-preview-float .studio-preview-float__page { max-width: 120px; min-height: 44px; padding: 0 22px 0 10px !important; font-size: var(--admin-text-note); }
 }
@@ -578,13 +623,13 @@
   max-width: 100%;
   min-height: 44px;
   padding: 0 10px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   color: var(--admin-ink) !important;
   background: none !important;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   cursor: pointer;
 }
 .se-pagepick__current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -614,14 +659,14 @@
   overscroll-behavior: contain;
   padding: 10px 0 12px;
   background: var(--admin-paper);
-  border-radius: 14px 14px 0 0;
-  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.16);
+  border-radius: 4px 4px 0 0;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.12);
   animation: se-pagepick-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* 管理画面の共通の dialog 指定（角・影・縮み）より、下から出る欄の形を優先する。 */
 .se-pagepick .se-pagepick__sheet.se-pagepick__sheet {
-  border-radius: 14px 14px 0 0 !important;
-  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.16) !important;
+  border-radius: 4px 4px 0 0 !important;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.12) !important;
   opacity: 1;
   transform: none;
 }
@@ -641,16 +686,17 @@
   width: 100%;
   min-height: 52px;
   padding: 0 16px;
-  font-size: 16px;
+  font-size: 15px;
+  letter-spacing: 0.12em;
   color: var(--admin-ink) !important;
   text-align: left;
   background: none !important;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   box-shadow: none;
   cursor: pointer;
 }
-.se-pagepick .se-pagepick__row.se-pagepick__row.se-pagepick__row[aria-current="true"] { font-weight: 600; background: var(--admin-paper-soft) !important; }
+.se-pagepick .se-pagepick__row.se-pagepick__row.se-pagepick__row[aria-current="true"] { font-weight: 500; background: none !important; }
 .se-pagepick__row[aria-current="true"]::after { content: "✓"; font-weight: 400; color: var(--admin-ink); }
 /* ページの下の部分（地図の2段目）。字を小さく・細くし、左の罫でページに属すると分かるようにする。 */
 .se-pagepick__parts { list-style: none; margin: 0 0 6px 24px; padding: 0 0 0 12px; border-left: 1px solid var(--admin-line); }
@@ -660,38 +706,48 @@
   width: 100%;
   min-height: 48px;
   padding: 0 12px;
-  font-size: 15px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
   color: var(--admin-muted) !important;
   text-align: left;
   background: none !important;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   box-shadow: none;
   cursor: pointer;
 }
 .se-pagepick__part:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: -2px; }
-/* 帯の右の「編集／プレビュー」（設定の画面から移ってくる）。押す所は 44px。 */
+/* 帯の右の「編集／プレビュー」（設定の画面から移ってくる）。押す所は 44px。
+   三回目: 丸い切り替えをやめ、言葉を並べて選んでいる方に下の線。共通の「押された状態」の薄い地と
+   「触れたら薄い地」（styles.css、0,8,1 と 0,7,1 の !important）より強く書く。 */
 .se-bar__view .admin-settings-mobile-current__view-switch {
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--admin-paper-deep);
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
-.se-bar__view.se-bar__view .admin-settings-mobile-current__view-switch.admin-settings-mobile-current__view-switch > button {
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier .admin-settings-mobile-current__view-switch > button {
   min-width: 0;
   min-height: 44px;
-  padding: 0 14px;
-  font-size: 14px;
-  color: var(--admin-muted);
+  padding: 0 10px !important;
+  font-size: 13px !important;
+  letter-spacing: 0.14em;
+  color: var(--admin-muted) !important;
   background: transparent !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  text-decoration-color: transparent;
 }
-.se-bar__view.se-bar__view .admin-settings-mobile-current__view-switch.admin-settings-mobile-current__view-switch > button[aria-pressed="true"] {
-  color: var(--admin-ink);
-  background: var(--admin-paper) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier .admin-settings-mobile-current__view-switch > button:is([aria-pressed="true"], :hover) {
+  color: var(--admin-ink) !important;
+  background: transparent !important;
+}
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier .admin-settings-mobile-current__view-switch > button[aria-pressed="true"] {
+  text-decoration-color: currentColor;
 }
 .se-bar__view.se-bar__view .admin-settings-mobile-current__preview-open.admin-settings-mobile-current__preview-open { min-width: 44px; min-height: 44px; }

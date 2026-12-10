@@ -388,35 +388,34 @@
   .admin-atelier.admin-workbench.admin-studio :is(.admin-settings-form-layout__body, .st-inspector) input[type="color"] { width: 44px; height: 44px; }
 }
 
-/* 選ぶ物（2〜5択）は同じ形（選んだ物の墨の地は、下の高い強さの規則）: 高さ 44px（PC 36px）・8px 開け・選んだ物は墨の地に紙の字。
-   文字は縮めず折り返さない。1行に入らないときは、次の行へ送る（幅いっぱいに伸びる）。 */
+/* 選ぶ物（2〜5択）は同じ形: 高さ 44px（PC 36px）。2026-12-10 三回目から、箱をやめて言葉を並べる
+   （選んだ言葉は墨の字と下の線、ほかは控えめな色。線は下の「本の言葉」の節）。最初の言葉は左に寄せる。
+   文字は縮めず折り返さない。1行に入らないときは、次の行へ送る。 */
 .admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex):has(> button[aria-pressed]):not(:has(> .studio-option)) {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0;
 }
 .admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed]:not(.studio-option) {
-  flex: 1 1 auto;
-  min-width: 44px;
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
   min-height: var(--admin-choice-h);
-  padding: 0 14px;
-  border: 1px solid var(--admin-field-border) !important;
-  border-radius: 8px !important;
-  font-size: var(--admin-text-body);
+  padding: 0 0.7em;
+  border: 0 !important;
+  border-radius: 0 !important;
+  font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.14em;
   line-height: 1.35;
   white-space: nowrap;
 }
+.admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed]:not(.studio-option):first-child { padding-left: 0; }
 .admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed="false"]:not(.studio-option) {
-  background-color: var(--admin-field-bg) !important;
-  color: var(--admin-ink) !important;
+  background-color: transparent !important;
+  color: var(--admin-muted) !important;
 }
-/* 切り替えの「自動／表示／非表示」のような短い3択は、3つで1行に収まる幅まで揃える。 */
-.admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex):has(> button[aria-pressed]:nth-child(3):last-child) > button[aria-pressed]:not(.studio-option) { padding-inline: 10px; }
-@media (min-width: 768px) {
-  .admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed]:not(.studio-option) { padding: 0 12px; }
-}
-/* 「サイト」の画面の選択肢の、選んだ印。
+/* 「サイト」の画面の選択肢の、選んだ印（三回目: 墨の字。下の線は「本の言葉」の節）。
    共通の「aria-pressed の選択状態」の規則（styles.css・薄い地＋下線、強さ 0,8,1）と、「サイト」の選択肢の規則
    （admin-book.css の `.admin-book[data-view="site"] .grid > button.admin-btn-primary`、強さ 0,10,1）に勝つため、
    クラスを重ねる。後者は今回の決まりで不要になった（持ち主が消せる）。
@@ -425,11 +424,11 @@
    2026-12-10: 写真・シリーズの画面の切り替え（.st-seg）はここから外した。白い台の上を墨のつまみが動く形で、
    選んだ物そのものは透明のまま studio.css が描く（墨の地に紙の字は同じ）。 */
 .admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button:not(.studio-option)[aria-pressed="true"] {
-  background-color: var(--admin-ink) !important;
-  border-color: var(--admin-ink) !important;
-  color: var(--admin-paper) !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  color: var(--admin-ink) !important;
   box-shadow: none !important;
-  font-weight: 600;
+  font-weight: 500;
 }
 @media (max-width: 767px) {
   .admin-atelier.admin-workbench.admin-studio .admin-library-mode-switcher button { min-height: 44px; font-size: 13px; }
@@ -528,4 +527,105 @@
   .admin-atelier.admin-workbench.admin-studio .admin-library-mobile-select,
   .admin-atelier.admin-workbench.admin-studio [data-library-mobile-arrange] { order: 5; }
   .admin-atelier.admin-workbench.admin-studio .admin-library-orderbar { margin-top: 0; padding-top: 0; }
+}
+
+/* ───────────── 本の言葉（2026-12-10 三回目） ─────────────
+   オーナー「UIがダサすぎる。デザイン終わってる」（同じ日に試作「一冊の写真集」は「かなりかっこいい」）。
+   写真・シリーズの画面（studio.css）と同じ言葉を、「サイト」の設定の欄・探す窓にも当てる。
+   字は管理画面の根の --admin-font-ui（admin-book.css で明朝の組へ差し替え）。箱をやめ、入力欄は下の線、
+   選ぶ物は並べた言葉の1つに下の線、項目名は字間を広く。押せる高さ（--admin-choice-h・--admin-field-h）は変えない。 */
+
+/* 入力欄・選択欄・数の欄: 下の線だけ。地は紙のまま。 */
+.admin-atelier.admin-workbench.admin-studio :is(input, select):is(.ax-input, .admin-input),
+.admin-atelier.admin-workbench.admin-studio input[type="number"] {
+  border: 0 !important;
+  border-bottom: 1px solid rgba(var(--admin-ink-rgb), 0.32) !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  padding-left: 1px;
+  padding-right: 1px;
+  letter-spacing: 0.04em;
+}
+.admin-atelier.admin-workbench.admin-studio select:is(.ax-input, .admin-input) { padding-right: 28px; }
+/* 長い文の欄は、下の線に加えて紙をわずかに沈め、書く所の広さを見せる（枠では囲まない）。 */
+.admin-atelier.admin-workbench.admin-studio textarea:is(.ax-input, .admin-input) {
+  border: 0 !important;
+  border-bottom: 1px solid rgba(var(--admin-ink-rgb), 0.32) !important;
+  border-radius: 0 !important;
+  background-color: rgba(var(--admin-ink-rgb), 0.035) !important;
+  padding: 10px;
+  letter-spacing: 0.04em;
+  line-height: 1.8;
+}
+/* 打っている間は、下の線が墨の 2px（上の「打つ間は枠を一周墨に」より強く書く）。 */
+.admin-atelier.admin-workbench.admin-studio.admin-studio :is(.ax-input, .admin-input, input[type="number"]):focus {
+  border-bottom-color: var(--admin-ink) !important;
+  box-shadow: 0 1px 0 var(--admin-ink) !important;
+  outline: none !important;
+}
+.admin-atelier.admin-workbench.admin-studio.admin-studio :is(.ax-input, .admin-input, input[type="number"]):is(:disabled, [readonly]) {
+  border-bottom-style: dashed !important;
+  background-color: transparent !important;
+}
+
+/* 欄の名前と小見出し: 明朝、字間を広く。欄の名前は墨のまま（2026-11-12「見づらい」を繰り返さない）。 */
+.admin-atelier.admin-workbench.admin-studio .ax-field__label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+}
+.admin-atelier.admin-workbench.admin-studio .admin-settings-subhead,
+.admin-atelier.admin-workbench.admin-studio .admin-settings-field-group > :is(h3, summary) {
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+.admin-atelier.admin-workbench.admin-studio .admin-btn-primary { border-radius: 2px !important; font-weight: 500; letter-spacing: 0.12em; }
+
+/* 選ぶ物（2〜5択）: 言葉を並べ、選んだ言葉だけ墨の字と下の線（写真の画面の .st-seg と同じ）。
+   選んだ物の墨の地は、上の「選んだ印」の規則（クラスを重ねた強い規則）の中身ごと差し替えた。 */
+.admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed]:not(.studio-option)::after {
+  content: "";
+  position: absolute;
+  left: 0.7em;
+  right: calc(0.7em + 0.14em);
+  top: calc(50% + 0.5em + 5px);
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed]:not(.studio-option):first-child::after { left: 0; }
+.admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed="true"]:not(.studio-option)::after { transform: none; }
+@media (hover: hover) {
+  .admin-atelier.admin-workbench.admin-studio.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed="false"]:not(.studio-option):hover { color: var(--admin-ink) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed]:not(.studio-option)::after { transition: none; }
+}
+
+/* 探す窓（⌘K）: 角を立て、探す欄は下の線、行は字間を広く。選んでいる行は墨のごく薄い地。 */
+.admin-atelier.admin-workbench.admin-studio .admin-palette {
+  border-radius: 2px !important;
+  box-shadow: 0 0 0 1px rgba(var(--admin-ink-rgb), 0.06), 0 24px 60px rgba(0, 0, 0, 0.16) !important;
+}
+.admin-atelier.admin-workbench.admin-studio.admin-studio .admin-palette__input {
+  margin: 16px 22px 8px;
+  padding: 0 1px;
+  min-height: 44px;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(var(--admin-ink-rgb), 0.32) !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  letter-spacing: 0.1em;
+}
+.admin-atelier.admin-workbench.admin-studio.admin-studio .admin-palette__input:focus { border-bottom-color: var(--admin-ink) !important; box-shadow: 0 1px 0 var(--admin-ink) !important; }
+.admin-atelier.admin-workbench.admin-studio .admin-palette__list { padding: 6px 10px 12px; }
+.admin-atelier.admin-workbench.admin-studio .admin-palette__option { padding: 9px 12px; font-size: 13.5px; letter-spacing: 0.08em; border-radius: 0 !important; }
+.admin-atelier.admin-workbench.admin-studio .admin-palette__option svg { opacity: 0.5; }
+.admin-atelier.admin-workbench.admin-studio .admin-palette__group { flex: none; font-size: 10.5px; letter-spacing: 0.2em; text-transform: none; white-space: nowrap; }
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-studio .admin-palette__option[data-active] {
+  background-color: rgba(var(--admin-ink-rgb), 0.05) !important;
 }

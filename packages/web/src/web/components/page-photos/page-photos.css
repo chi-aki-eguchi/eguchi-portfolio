@@ -18,14 +18,17 @@
   --admin-accent: #a07f5b;
   --admin-accent-fill: #7e603f;
   --admin-danger: #a33b2e;
-  --pp-display: "Cormorant Garamond", "Shippori Mincho", "Hiragino Mincho ProN", serif;
+  /* 2026-12-10 三回目: 管理画面の本の書体（写真・シリーズの画面と同じ。admin-book.css・admin-type.ts）。 */
+  --pp-display: "Aki Admin Latin", "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
   min-height: 100vh;
   background: var(--admin-paper);
   color: var(--admin-ink);
-  font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  font-family: var(--pp-display);
+  font-weight: 500;
+  font-synthesis: none;
   font-size: 15px;
   line-height: 1.75;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
 }
 .pp-root,
 .pp-root * {
@@ -64,8 +67,9 @@
   grid-area: title;
   margin: 4px 0 0;
   font-family: var(--pp-display);
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 500;
+  letter-spacing: 0.14em;
   line-height: 1.3;
 }
 .pp-head__lead {
@@ -92,6 +96,7 @@
 .pp-back:hover {
   color: var(--admin-ink);
 }
+/* 押す物は言葉と字の下の線（三回目。枠と墨の面をやめた）。いちばん強い1操作（--solid）は墨の線。 */
 .pp-button {
   all: unset;
   box-sizing: border-box;
@@ -100,22 +105,24 @@
   align-items: center;
   justify-content: center;
   min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid var(--admin-ink);
-  font-size: 14px;
+  padding: 0 4px;
+  font-size: 13.5px;
+  letter-spacing: 0.14em;
   white-space: nowrap;
-  transition: background 0.3s, color 0.3s, opacity 0.3s;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+  text-decoration-color: color-mix(in srgb, var(--admin-ink) 32%, transparent);
+  transition: text-decoration-color 0.16s, opacity 0.16s;
 }
 .pp-button:hover {
-  background: var(--admin-ink);
-  color: var(--admin-paper);
+  text-decoration-color: currentColor;
 }
 .pp-button--solid {
-  background: var(--admin-ink);
-  color: var(--admin-paper);
+  text-decoration-color: currentColor;
 }
 .pp-button--solid:hover {
-  opacity: 0.85;
+  opacity: 0.6;
 }
 .pp-button:disabled {
   opacity: 0.45;
@@ -145,7 +152,7 @@
   font-family: var(--pp-display);
   font-size: 21px;
   color: var(--admin-muted);
-  border-bottom: 2px solid transparent;
+  border-bottom: 1px solid transparent;
   margin-bottom: -1px;
   transition: color 0.3s, border-color 0.3s;
 }
@@ -198,12 +205,15 @@
   outline: 2px solid var(--admin-ink);
   outline-offset: 2px;
 }
+/* 添え書きは、左の細い線と控えめな字だけ（三回目。色の太い線と面をやめた）。 */
 .pp-note {
   margin: 12px 0 0;
-  padding: 10px 14px;
-  border-left: 3px solid var(--admin-accent);
-  background: var(--admin-paper-soft);
-  font-size: 13.5px;
+  padding: 2px 0 2px 14px;
+  border-left: 1px solid color-mix(in srgb, var(--admin-ink) 40%, transparent);
+  background: none;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--admin-muted);
 }
 .pp-error {
   margin: 12px 0 0;
@@ -260,28 +270,31 @@
   background: transparent;
   cursor: pointer;
 }
+/* 大きさのつまみは、細い罫の上の目盛り（三回目。黒い丸をやめた）。 */
 .pp-zoom input::-webkit-slider-runnable-track {
-  height: 2px;
-  background: var(--admin-line-strong);
+  height: 1px;
+  background: color-mix(in srgb, var(--admin-ink) 32%, transparent);
 }
 .pp-zoom input::-moz-range-track {
-  height: 2px;
-  background: var(--admin-line-strong);
+  height: 1px;
+  background: color-mix(in srgb, var(--admin-ink) 32%, transparent);
 }
 .pp-zoom input::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -6px;
+  box-sizing: border-box;
+  width: 3px;
+  height: 15px;
+  margin-top: -7px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--admin-ink);
 }
 .pp-zoom input::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  box-sizing: border-box;
+  width: 3px;
+  height: 15px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--admin-ink);
 }
 .pp-grid,
@@ -361,14 +374,16 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1 / 1;
-  border: 1px dashed var(--admin-line-strong);
+  /* 写真の入る所は、紙をわずかに沈めた面（三回目。点線の枠をやめた。写真・シリーズの画面と同じ）。 */
+  border: 0;
+  background: color-mix(in srgb, var(--admin-ink) 4%, var(--admin-paper));
   color: var(--admin-muted);
   font-size: clamp(16px, calc(var(--pp-tile, 168px) * 0.2), 34px);
   line-height: 1;
   transition: background 0.3s, color 0.3s;
 }
 .pp-add:hover {
-  background: var(--admin-paper-soft);
+  background: color-mix(in srgb, var(--admin-ink) 7%, var(--admin-paper));
   color: var(--admin-ink);
 }
 .pp-dropline {
@@ -891,62 +906,80 @@ body.pp-dragging * {
   max-width: 760px;
 }
 .pp-design h2 {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
 }
 .pp-design p {
-  margin: 0 0 12px;
-  font-size: 13.5px;
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
   color: var(--admin-muted);
 }
+/* 2つの構成は、箱を並べず本の目次のように。使っている方は墨の字と下の線、もう一方は控えめな色（三回目）。 */
 .pp-design__choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 0 32px;
+  border-top: 1px solid color-mix(in srgb, var(--admin-ink) 12%, transparent);
 }
 .pp-design__choices button {
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
   min-height: 64px;
-  padding: 12px 16px;
-  border: 1px solid var(--admin-line);
-  background: var(--admin-paper-soft);
-  transition: box-shadow 0.3s;
+  padding: 14px 0 12px;
+  color: var(--admin-muted);
+  transition: color 0.16s;
 }
+.pp-design__choices button:hover,
 .pp-design__choices button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--admin-ink);
+  color: var(--admin-ink);
+}
+.pp-design__choices button:focus-visible {
+  outline: 2px solid var(--admin-ink);
+  outline-offset: 4px;
 }
 .pp-design__choices b {
-  display: block;
+  display: inline-block;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 7px;
+  text-decoration-color: transparent;
+  transition: text-decoration-color 0.16s;
+}
+.pp-design__choices button[aria-pressed="true"] b {
+  text-decoration-color: currentColor;
 }
 .pp-design__choices span {
   display: block;
-  font-size: 12.5px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
   color: var(--admin-muted);
 }
 .pp-design__choices i {
   float: right;
+  padding-top: 3px;
   font-style: normal;
-  font-size: 12px;
-  padding: 1px 9px;
-  background: var(--admin-accent-fill);
-  color: #fff;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  color: var(--admin-ink);
 }
 .pp-design__confirm {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
+  gap: 10px 22px;
   margin-top: 14px;
-  padding: 14px 16px;
-  border-left: 3px solid var(--admin-accent);
-  background: var(--admin-paper-soft);
-  font-size: 14px;
+  padding: 4px 0 4px 16px;
+  border-left: 1px solid var(--admin-ink);
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
 }
 .pp-design__confirm span {
   flex: 1 1 18em;
@@ -964,7 +997,7 @@ body.pp-dragging * {
 
 @media (hover: none) {
   .pp-add:hover {
-    background: none;
+    background: color-mix(in srgb, var(--admin-ink) 4%, var(--admin-paper));
     color: var(--admin-muted);
   }
 }
@@ -1007,9 +1040,9 @@ body.pp-dragging * {
   }
   .pp-note {
     margin-top: 8px;
-    padding: 7px 10px;
-    font-size: 12.5px;
-    line-height: 1.6;
+    padding: 2px 0 2px 12px;
+    font-size: 12px;
+    line-height: 1.7;
   }
   .pp-cover-mode {
     margin-top: 8px;
@@ -1058,14 +1091,21 @@ body.pp-dragging * {
     width: 124px;
     height: 40px;
   }
+  /* 指で掴む幅は 22px（見える目盛りは 4px。左右は透明な縁）。 */
   .pp-zoom input::-webkit-slider-thumb {
-    width: 24px;
+    width: 22px;
     height: 24px;
-    margin-top: -11px;
+    margin-top: -12px;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    background-clip: padding-box;
   }
   .pp-zoom input::-moz-range-thumb {
-    width: 24px;
+    width: 22px;
     height: 24px;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    background-clip: padding-box;
   }
   .pp-selbar {
     bottom: calc(12px + var(--pp-bar));

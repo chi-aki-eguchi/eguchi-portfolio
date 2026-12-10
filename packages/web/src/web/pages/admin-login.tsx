@@ -7,6 +7,7 @@ import {
   AdminLanguageToggle,
   useAdminI18n,
 } from "./admin-i18n";
+import { useAdminType } from "../components/admin-book/admin-type";
 
 export default function AdminLoginPage() {
   return (
@@ -20,6 +21,7 @@ function AdminLoginContent() {
   const [, navigate] = useLocation();
   const qc = useQueryClient();
   const { language, t } = useAdminI18n();
+  useAdminType();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   // Focus the password field on mount. Done imperatively (not the autoFocus
@@ -63,7 +65,7 @@ function AdminLoginContent() {
     <div className="admin-login relative min-h-screen flex items-center justify-center px-4">
       <AdminLanguageToggle className="absolute right-5 top-5 text-[color:var(--foreground)]" />
       <div className="w-full max-w-sm">
-        <p className="text-xs tracking-[0.08em] uppercase opacity-60 mb-3">
+        <p className="admin-login__eyebrow mb-3">
           {t.login.eyebrow}
         </p>
         <h1 className="admin-login__title mb-10">
@@ -88,7 +90,7 @@ function AdminLoginContent() {
             placeholder={t.login.passwordPlaceholder}
             aria-label={t.login.passwordLabel}
             autoComplete="current-password"
-            className="admin-login__input w-full px-4 py-3 text-sm"
+            className="admin-login__input w-full py-3"
           />
           {error && (
             <p role="alert" className="admin-login__error text-xs">
@@ -99,7 +101,7 @@ function AdminLoginContent() {
             type="submit"
             disabled={login.isPending}
             aria-busy={login.isPending || undefined}
-            className="admin-login__submit text-sm py-3 disabled:opacity-50"
+            className="admin-login__submit disabled:opacity-50"
           >
             {login.isPending ? "..." : t.login.submit}
           </button>

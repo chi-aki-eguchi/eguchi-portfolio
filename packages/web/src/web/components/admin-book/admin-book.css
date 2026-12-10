@@ -6,15 +6,8 @@
    英字は公開サイトの Aki Latin（develop/aki-edition.css）と同じファイル（Cormorant Infant）。ただし数字は外す:
    この書体の数字は小文字の高さの旧式の数字だけで（並び数字に切り替える機能が無い）、「1つ前へ」の 1 が「ı」に、
    数や日付が小さく沈んで読みにくかった（2026-12-10 実測）。数字は明朝（Shippori Mincho）の並び数字になる。
-   公開サイトの Aki Latin とは字の範囲が違うので、別の名前にする。 */
-@font-face {
-  font-family: "Aki Admin Latin";
-  src: url("/fonts/aki/cormorant-infant-medium.woff2") format("woff2");
-  font-weight: 500;
-  font-display: swap;
-  size-adjust: 108%;
-  unicode-range: U+0020-002F, U+003A-007E, U+00A0-00FF, U+2010-2015, U+2018-201D, U+2026;
-}
+   公開サイトの Aki Latin とは字の範囲が違うので、別の名前にする。読み込みの決まりは admin-type.css
+   （ログイン画面も同じ字にするため、admin-type.ts から読む）。 */
 
 .admin-book-root {
   --admin-text-note: 13px;
@@ -26,8 +19,16 @@
   --bench-deep: var(--admin-paper-deep);
   --aki-serif: "Aki Admin Latin", "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
   background: var(--admin-paper) !important;
+  font-synthesis: none;
   color: var(--admin-ink);
   height: 100dvh;
+}
+/* 管理画面の字（三回目）: 写真・シリーズの画面の外（「サイト」の設定・探す窓・古い一覧）も、本の書体で組む。
+   共通の決まり（styles.css・admin-workbench.css）は --admin-font-ui / --admin-font-title を使うので、根で差し替える。
+   公開サイトの書体の設定（--font-ja / --font-en）とは切り離したまま（smoke の admin-font）。 */
+.admin-atelier.admin-workbench.admin-studio.admin-book-root {
+  --admin-font-title: var(--aki-serif);
+  --admin-font-ui: var(--aki-serif);
 }
 .admin-book {
   display: flex;
@@ -932,6 +933,12 @@
   align-items: center;
   min-height: 40px;
   padding: 0 12px;
+}
+/* JP / EN も帯と同じ字（部品の font-en・10px より強く書く）。選んでいる方は墨、もう一方は控えめな色。 */
+.admin-atelier .admin-book__tools .admin-language-toggle {
+  font-family: var(--aki-serif);
+  font-size: 12px;
+  letter-spacing: 0.16em;
 }
 .admin-book__tool--narrow { display: none !important; }
 /* 下の入口の「メニュー」はスマホだけ。 */

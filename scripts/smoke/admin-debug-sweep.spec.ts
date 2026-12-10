@@ -85,7 +85,8 @@ test.describe("admin — 全体デバッグスイープ", () => {
         const titleFont = await title.evaluate(
           (el) => getComputedStyle(el).fontFamily,
         );
-        expect(titleFont).toContain("Hiragino Sans");
+        // 見出しも同じ本の書体（admin-book.css が管理画面の根で --admin-font-title を差し替える）。
+        expect(titleFont).toContain("Aki Admin Latin");
       }
 
       if (tab === "settings") {

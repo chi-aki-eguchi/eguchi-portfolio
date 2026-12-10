@@ -2,21 +2,18 @@
    写真が主役。箱と線を重ねず、面の濃淡・余白・文字の大きさで分ける。
    色は管理画面の配色（--admin-paper / --admin-ink ほか）だけを使う。明暗どちらでも。
 
-   見た目の決まり（2026-12-10 二回目。オーナー「デザイン！ダサい！AI感！いつもの！もっと本気出して！！！」。
-   一回目の手直し（角 8px・丸いつまみ・白い箱を揃えただけ）は、汎用の部品の見た目のままだった）。
-   参照するのは macOS や汎用の部品ではなく、江口さんの公開サイト（写真集）と写真家の道具
-   （docs/specs/admin-renewal-goal.md の「視覚設計の方向」と6つの軸）。写真集をつくる机として組む。
-   - 大小差で見せる。題（画面の題・シリーズの題・窓の題）は本の扉のように大きな明朝、道具の字は小さなゴシック。
-     明朝は 20px 以上の題にだけ使う（細い横線が、小さい字と粗い画面で消えるため）。
-   - 選んだ写真は、カメラの AF の枠（印刷のトンボ）のような4つの角で囲む。写真には重ねず、写真のすき間に描く。
-     マウスを乗せると細い角が出て（ピントを探す）、押すと太い角が外から締まる（合焦）。
-   - 左の列は本の目次。項目と数のあいだを点線でつなぎ、面で塗らず細い罫で区切る。いまいる所は左の短い墨の線。
-   - 右の欄は奥付のような表。左に小さな項目名、右に中身。
-   - 角は立てる（2px、窓だけ 4px）。2026-07-31 の決まり（管理画面の角丸は 2/3/5px）に戻す。
-   - 墨の面は「その画面でいちばん強い1操作」と「選んでいる物」だけ。選ぶ物（.st-seg）は1本の帯の上を
-     墨の面が動く形（選んだ物は墨の地に紙の字。2026-11-12 の決まり）。
-   - 動きは、押した・選んだ・開いた、への返事だけ。小さく速く（0.2 秒前後）。写真そのものは動かさない・濃さも
-     変えない（非公開の写真を薄く見せるのは状態の表示）。キーボードや「前・次」で写真を移るときは動かさない。
+   見た目の決まり（2026-12-10 三回目）。
+   二回目（写真集をつくる机。明朝の大きな題・ゴシックの道具・白い箱の入力欄と墨の面のボタン）も、
+   オーナー「UIがダサすぎる。デザイン終わってる。どうにかできないの？」。同じ日に試作「一冊の写真集」
+   （scratch/site-next-20261209）は「かなりかっこいい」。管理画面も、その本と同じ言葉で組む。
+   - 字は試作と同じ。和文と数字は明朝（Shippori Mincho、500）、英字は欧文（Cormorant Infant。数字は外す。admin-book.css）。
+     ゴシックは使わない。字間を広く取り（項目名 0.2〜0.3em、道具 0.14em）、大小差で段を作る。
+   - 箱を使わない。押す物は字と字の下の細い線、選ぶ物は並べた言葉の1つに下の線、入力欄は下の線だけ。
+     面で塗るのは写真と、写真の入る所（紙をわずかに沈めた色）だけ。
+   - 選んだ写真は、カメラの AF の枠（印刷のトンボ）のような4つの角で囲む（二回目から変えない）。
+   - 左の列は本の目次（点線でつなぐ）。右の欄は奥付（左に小さな項目名、右に中身）。
+   - 動きは、押した・選んだ・開いた、への返事だけ。濃さを基本に、選んだ言葉の下の線だけが左から引かれる。
+     写真そのものは動かさない・濃さも変えない（非公開の写真を薄く見せるのは状態の表示）。
      動きを減らす設定では、位置の動きをやめて濃さだけにする。 */
 
 /* 変数は知らせ（.st-toast）にも渡す。知らせは .st-root の外（Studio.tsx で隣に置く）にあり、
@@ -35,17 +32,23 @@
   --st-deep: var(--admin-paper-deep);
   --st-accent: var(--admin-accent, #2f6fdf);
   --st-danger: var(--admin-danger, #b3261e);
-  /* 題の書体。上の帯の名前（.admin-book__name）と同じく、公開サイトの和文書体。 */
-  --st-display: var(--font-ja, "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif);
-  /* 角は立てる（2px）。2026-07-31 の決まり（管理画面の角丸は 2/3/5px）。一回目の手直しで「サイト」の画面に
-     合わせて 8px にしたら、汎用の部品の見た目になった（2026-12-10 オーナー「AI感！いつもの！」）。 */
+  /* 字（三回目）: 試作「一冊の写真集」と同じ組。英字は Aki Admin Latin（admin-book.css で読み込む、
+     英字の範囲だけ）、和文と数字は Shippori Mincho（admin-type.ts で読み込む）。題も道具も同じ書体。 */
+  --st-serif: "Aki Admin Latin", "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --st-display: var(--st-serif);
+  /* 角は立てる（写真・窓）。 */
   --st-radius: 2px;
   --st-radius-in: 1px;
   /* 操作に応える動き: すぐ動き出して静かに止まる。 */
   --st-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  /* 押す物の枠（細い）。入力欄の枠（--admin-field-border）より薄く、罫（--st-hair）より濃い。
-     0.22 では 1920×1080 の画面（高精細ではない）で枠が消えかけた。 */
+  /* 押す物の字の下の線（ふだん）。触れると墨になる。1920×1080 の画面（高精細ではない）でも見える濃さ。 */
+  --st-rule: rgba(var(--admin-ink-rgb), 0.3);
+  /* 入力欄の下の線。 */
+  --st-field-line: rgba(var(--admin-ink-rgb), 0.32);
   --st-edge: rgba(var(--admin-ink-rgb), 0.28);
+  font-family: var(--st-serif);
+  font-weight: 500;
+  font-synthesis: none;
 }
 .st-root {
   position: relative;
@@ -53,8 +56,9 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
   color: var(--st-ink);
 }
 
@@ -74,10 +78,11 @@
 }
 
 /* ── 左の列 ──────────────────────────────────── */
-/* 本の目次のように組む（2026-12-10 二回目）。灰色の面で塗らず、紙の上に置いて右の細い罫で区切る。 */
+/* 本の目次のように組む（2026-12-10 二回目）。灰色の面で塗らず、紙の上に置いて右の細い罫で区切る。
+   三回目: 試作の目次と同じく、明朝の項目・欧文の数・広い字間。 */
 .st-side {
   overflow-y: auto;
-  padding: 30px 12px 28px 16px;
+  padding: 34px 14px 28px 20px;
   background: var(--st-paper);
   box-shadow: inset -1px 0 0 var(--st-hair);
   display: flex;
@@ -96,9 +101,9 @@
   color: var(--st-quiet);
 }
 .st-side__label {
-  margin: 22px 8px 8px;
-  font-size: var(--admin-text-micro);
-  letter-spacing: 0.16em;
+  margin: 26px 8px 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.3em;
   color: var(--st-faint);
 }
 .st-side__item {
@@ -113,7 +118,9 @@
   border-radius: 0;
   background: none;
   color: var(--st-ink);
-  font-size: 14px;
+  font: inherit;
+  font-size: 13.5px;
+  letter-spacing: 0.1em;
   text-align: left;
   cursor: pointer;
   transition: color 0.14s ease;
@@ -141,7 +148,6 @@
 }
 .st-side__item[aria-current="page"] .st-side__count {
   color: var(--st-ink);
-  font-weight: 600;
 }
 .st-side__item[aria-current="page"] .st-side__title::after {
   border-bottom: 1px solid var(--st-ink);
@@ -175,11 +181,12 @@
 }
 .st-side__count {
   min-width: 2ch;
-  font-size: 12px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
   text-align: right;
   color: var(--st-faint);
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
+  font-weight: 500;
   transition: color 0.14s ease;
 }
 /* シリーズの表紙の小さな絵。写真と同じく角は丸めない。 */
@@ -201,13 +208,15 @@
 }
 .st-side__none {
   padding: 4px 10px 8px;
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
   color: var(--st-faint);
 }
 .st-side__hint {
   margin: 8px 10px 0;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1.8;
   color: var(--st-faint);
 }
 .st-side__foot {
@@ -217,15 +226,10 @@
 .st-side__create {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: 8px;
+  padding: 6px 8px 12px;
   margin-top: 6px;
-  border-radius: var(--st-radius);
   background: var(--st-paper);
-  box-shadow: 0 0 0 1px var(--st-line);
-}
-.st-side__create .st-seg {
-  width: 100%;
 }
 .st-side__create-actions {
   display: flex;
@@ -267,10 +271,10 @@
 .st-root .st-toolbar__title h2 {
   margin: 0;
   font-family: var(--st-display);
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: 0.03em;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -289,10 +293,10 @@
   font-size: 20px;
 }
 .st-toolbar__count {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--st-quiet);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.14em;
 }
 /* 右の欄が開いても道具の並びを動かさない（2026-09-30）。以前は探す欄が 320px の
    固定幅で、写真を1枚押して右の欄が開くたびに道具が2段目へ折れ、押そうとした
@@ -303,7 +307,7 @@
   justify-content: flex-end;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 26px;
   min-width: 0;
 }
 .st-toolbar__tools > * {
@@ -331,7 +335,7 @@
   .st-workspace--series .st-toolbar__add {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 8px 26px;
     flex-shrink: 0;
   }
 }
@@ -339,11 +343,16 @@
   flex: 1 1 200px;
   width: auto;
   min-width: 120px;
-  max-width: 320px;
+  max-width: 300px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
 }
 
 .st-empty {
   padding: 56px 0;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  line-height: 1.9;
   color: var(--st-quiet);
   display: flex;
   flex-direction: column;
@@ -352,7 +361,8 @@
   max-width: 34rem;
 }
 .st-note {
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
   color: var(--st-quiet);
   margin: 0;
 }
@@ -411,7 +421,7 @@
   margin: 0;
   border: 0;
   border-radius: 0;
-  background: rgba(var(--admin-ink-rgb), 0.06);
+  background: rgba(var(--admin-ink-rgb), 0.07);
   cursor: pointer;
   /* 角の印（下の ::after）の色・太さ・長さ。 */
   --st-mark-c: var(--st-ink);
@@ -503,15 +513,15 @@
   pointer-events: none;
 }
 /* 写真の上の印（表紙・非公開ほか）は、紙の色の小さな札（2026-12-10）。以前の黒い丸い札は、
-   写真の上でいちばん強い物になっていた。暗い表示では札も暗くなる。 */
+   写真の上でいちばん強い物になっていた。暗い表示では札も暗くなる。三回目: 札の字も明朝、字間を広く。 */
 .st-tile__mark {
-  padding: 0 5px;
-  border-radius: 2px;
+  padding: 0 4px 0 6px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--st-paper) 90%, transparent);
   color: var(--st-ink);
-  font-size: var(--admin-text-micro);
+  font-size: 10.5px;
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.16em;
   line-height: 18px;
 }
 /* まとめて選ぶ間の四角い印。選ぶと墨（暗い表示では明るい色）で埋まり、✓が出る。角は立てる。 */
@@ -575,7 +585,8 @@
 }
 .st-inspector__count {
   margin: 0;
-  font-size: var(--admin-text-note);
+  font-size: 10.5px;
+  letter-spacing: 0.3em;
   color: var(--st-quiet);
 }
 /* 開いたまま隣の写真へ（‹ 前・次 ›、2026-10-02）。閉じるの手前に寄せる。 */
@@ -609,7 +620,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 18px;
+  gap: 4px 22px;
   padding-top: 14px;
   border-top: 1px solid var(--st-hair);
 }
@@ -624,21 +635,21 @@
   width: 100%;
   max-height: 34vh;
   object-fit: contain;
-  background: var(--st-soft) center / contain no-repeat;
+  background: rgba(var(--admin-ink-rgb), 0.05) center / contain no-repeat;
 }
 .st-preview__cap {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: var(--admin-text-note);
+  gap: 0;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
   color: var(--st-quiet);
 }
-/* ファイル名は等幅で（フィルムの縁に焼かれた字のように）。 */
+/* ファイル名は欧文で、少し大きく（試作のフィルムの段の名前と同じ）。 */
 .st-preview__file {
   color: var(--st-ink);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
-  letter-spacing: 0.02em;
+  font-size: 15px;
+  letter-spacing: 0.05em;
   word-break: break-all;
 }
 .st-strip {
@@ -652,7 +663,8 @@
 }
 .st-strip__more {
   align-self: center;
-  font-size: var(--admin-text-note);
+  font-size: 12px;
+  letter-spacing: 0.1em;
   color: var(--st-quiet);
   padding: 0 6px;
 }
@@ -665,15 +677,17 @@
   column-gap: 14px;
   align-items: start;
 }
+/* 色・書体は、管理画面の共通の見出しの決まり（styles.css の .admin-atelier h3: 墨・!important）より強く書く。 */
 .st-root .st-section__title {
   margin: 0;
+  font-family: var(--st-serif);
+  color: var(--st-quiet) !important;
   /* 右の1行目（押す物の高さ）の中ほどに字を揃える。 */
   padding-top: calc((var(--admin-choice-h) - 18px) / 2);
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.3em;
   line-height: 18px;
-  color: var(--st-quiet);
 }
 /* 中身が入力欄の名前から始まる段（言葉）は、その名前と同じ高さに揃える。 */
 .st-root .st-section:has(> .st-section__body > .st-field:first-child) > .st-section__title {
@@ -682,7 +696,7 @@
 .st-section__body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 .st-section__aside {
@@ -704,43 +718,22 @@
   gap: 8px;
 }
 /* 並びのボタン（先頭へ・1つ前へ・1つ後へ・最後へ、2026-10-02）。ドラッグの代わり。
-   4つで1つの操作（どこへ動かすか）なので、細い線で区切った1本の帯にする（2026-12-10）。
-   帯の中では縮む動きを付けず（隙間が開いて見える）、押した間だけ地を濃くする。
-   押せない所は帯の線を残したまま、字だけを薄くする。 */
+   三回目: 4つの言葉を1行に並べる（帯の箱はやめた）。押せない言葉は字だけ薄く。 */
 .st-order {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
 }
 .st-order .st-order__btn {
-  position: relative;
-  padding: 0 6px;
-  border-radius: 0;
-  font-size: var(--admin-text-note);
-  white-space: nowrap;
-}
-.st-order .st-order__btn + .st-order__btn {
-  margin-left: -1px;
-}
-.st-order .st-order__btn:first-child {
-  border-radius: var(--st-radius) 0 0 var(--st-radius);
-}
-.st-order .st-order__btn:last-child {
-  border-radius: 0 var(--st-radius) var(--st-radius) 0;
-}
-.st-order .st-order__btn:hover:not(:disabled) {
-  z-index: 1;
-}
-.st-order .st-order__btn:active:not(:disabled) {
-  transform: none;
-  background: rgba(var(--admin-ink-rgb), 0.09);
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
 }
 .st-order .st-order__btn:disabled {
-  opacity: 1;
-  color: color-mix(in srgb, var(--st-ink) 32%, transparent);
+  opacity: 0.32;
 }
 .st-order__pos {
-  font-size: var(--admin-text-micro);
+  font-size: 11px;
+  letter-spacing: 0.12em;
   color: var(--st-quiet);
   font-variant-numeric: tabular-nums;
 }
@@ -758,35 +751,39 @@
 .st-check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: var(--admin-choice-h);
-  padding: 2px 8px;
-  border-radius: 2px;
+  padding: 0;
   cursor: pointer;
+  font-size: 13.5px;
+  letter-spacing: 0.08em;
+  transition: color 0.16s ease;
 }
-@media (hover: hover) {
-  .st-check:hover {
-    background: rgba(var(--admin-ink-rgb), 0.04);
-  }
-}
-/* チェック（2026-12-10）: 端末の部品の形をやめ、写真の上の「まとめて選ぶ」の印と同じ角の立った四角にする。
-   付いていないときは入力欄と同じ地と枠。付けると墨で埋まり、紙の色の ✓ が小さく弾んで出る（チェックの付き方）。
-   一部の写真だけ入っているときは横線。選択は墨で（青は、ドラッグ先など「今ここに入る」の合図だけに残す）。
-   以前の端末の部品は、暗い表示で付いていない四角が白く塗られ、付いているように見えていた。
+/* チェック（三回目）: 端末の部品の形をやめ、細い線の小さな四角にする。付けると墨で埋まり、紙の色の ✓ が
+   小さく弾んで出る（チェックの付き方）。一部の写真だけ入っているときは横線。選択は墨で
+   （青は、ドラッグ先など「今ここに入る」の合図だけに残す）。
    地・枠・角は、管理画面の共通の入力欄の決まり（styles.css の .admin-atelier input: 透明の地・
-   --admin-line の枠・角、すべて !important）より強く書く。 */
+   --admin-line の枠・角、すべて !important）より強く書く。押せる所は行の全体（label）。 */
 .st-check input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
   position: relative;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 13px;
+  height: 13px;
   margin: 0;
-  border: 1px solid var(--admin-field-border) !important;
-  border-radius: 2px !important;
-  background-color: var(--admin-field-bg) !important;
+  border: 1px solid rgba(var(--admin-ink-rgb), 0.5) !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
   cursor: pointer;
+  transition:
+    background-color 0.16s var(--st-ease),
+    border-color 0.16s var(--st-ease);
+}
+@media (hover: hover) {
+  .st-check:hover input[type="checkbox"]:not(:disabled) {
+    border-color: var(--st-ink) !important;
+  }
 }
 .st-check input[type="checkbox"]:checked,
 .st-check input[type="checkbox"]:indeterminate {
@@ -796,22 +793,22 @@
 .st-check input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
-  left: 5px;
-  top: 1px;
-  width: 5px;
-  height: 10px;
+  left: 3.5px;
+  top: 0.5px;
+  width: 4px;
+  height: 8px;
   border: solid var(--st-paper);
-  border-width: 0 2px 2px 0;
+  border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
   animation: st-check-in 0.18s var(--st-ease);
 }
 .st-check input[type="checkbox"]:indeterminate::after {
   content: "";
   position: absolute;
-  left: 3px;
-  right: 3px;
-  top: calc(50% - 1px);
-  height: 2px;
+  left: 2px;
+  right: 2px;
+  top: calc(50% - 0.75px);
+  height: 1.5px;
   background: var(--st-paper);
 }
 .st-check input[type="checkbox"]:disabled {
@@ -826,16 +823,16 @@
   white-space: nowrap;
 }
 .st-check--line {
-  padding-left: 2px;
+  padding-left: 0;
 }
+/* シリーズの印（仕事・非公開）は、塗らずに小さな字だけ。 */
 .st-tag {
   flex: none;
-  padding: 0 6px;
-  border-radius: 2px;
-  background: var(--st-deep);
+  padding: 0;
   color: var(--st-quiet);
-  font-size: var(--admin-text-micro);
-  font-weight: 400;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
   line-height: 18px;
 }
 .st-inline-form {
@@ -848,117 +845,129 @@
   flex: 1 1 160px;
 }
 
-/* ── 入力と押すもの ──────────────────────────────── */
+/* ── 入力と押すもの（2026-12-10 三回目） ──────────────────────
+   箱をやめ、押す物は言葉にする。試作「一冊の写真集」の「見る」「大きさ」「地の色」と同じく、字の下の細い線で示す。
+   - 押す物（.st-button）: 字と、字の下の薄い線。触れると線が墨になる。その画面でいちばん強い1つ（--primary）は、
+     はじめから墨の線。消す物（--danger）は赤い字と赤い線。
+   - 選ぶ物（.st-seg）: 言葉を並べ、選んだ言葉だけ墨の字と下の線、ほかは控えめな色。線は押した言葉の下に
+     左から引かれる（押したことへの返事。0.24 秒）。
+   - 入力欄（.st-input）: 下の線だけ。打っている間は線が墨の 2px になる。
+   押せる高さ（PC 36px・スマホ 44px、--admin-choice-h）は変えない。字が小さく見えても、押せる所は狭くしない。 */
 .st-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
   min-width: 0;
 }
 .st-field__label {
-  font-size: var(--admin-label-fs);
-  font-weight: 600;
-  color: var(--st-ink);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: var(--st-quiet);
 }
 .st-field-row {
   display: grid;
   /* 撮影日の値（2025-06-09T09:30…）が半分の幅では切れていたので、狭い欄では1列に。 */
   grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
-  gap: 10px;
+  gap: 10px 18px;
 }
-/* 入力欄は白い地＋1pxの枠、高さ 48px（PC 40px）、スマホは 16px（admin-studio.css の変数）。 */
+/* 入力欄は下の線だけ（高さ 40px、スマホ 48px・16px は admin-studio.css の変数）。地は紙のまま。 */
 .st-input {
   width: 100%;
   min-height: var(--admin-field-h);
-  padding: 0 12px;
-  border: 1px solid var(--admin-field-border);
-  border-radius: var(--st-radius);
-  background: var(--admin-field-bg);
+  padding: 0 1px;
+  border: 0;
+  border-bottom: 1px solid var(--st-field-line);
+  border-radius: 0;
+  background: transparent;
   color: var(--st-ink);
   font: inherit;
   font-size: var(--admin-field-fs);
+  letter-spacing: 0.04em;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
-.st-input:focus {
-  outline: 2px solid var(--st-accent);
-  outline-offset: 0;
-  border-color: var(--st-ink);
+/* 管理画面の一括の入力欄の決まり（styles.css の .admin-atelier input: 地・枠・角、!important）と、
+   スタジオの欄の決まり（admin-studio.css: 打つ間は枠を一周墨に）より強く書く。 */
+.st-root .st-input,
+.admin-atelier.admin-workbench.admin-studio .st-root .st-input {
+  border: 0 !important;
+  border-bottom: 1px solid var(--st-field-line) !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
 }
-/* 上の白い地・枠・角は、管理画面の一括の入力欄の決まり（styles.css の .admin-atelier input: 透明な地・
-   薄い罫・角 3px、!important）に負けて、写真・シリーズの画面だけ入力欄の地が透明だった（2026-12-10 実測）。
-   強さを上げて「サイト」の画面の入力欄（.ax-input）と同じにする。選んだとき・押せないときの形は
-   admin-studio.css の決まり（もっと強い）がそのまま効く。 */
-.st-root .st-input {
-  border: 1px solid var(--admin-field-border) !important;
-  border-radius: var(--st-radius) !important;
-  background-color: var(--admin-field-bg) !important;
+.st-root .st-input:focus,
+.admin-atelier.admin-workbench.admin-studio .st-root .st-input:focus {
+  outline: none !important;
+  border-bottom-color: var(--st-ink) !important;
+  box-shadow: 0 1px 0 var(--st-ink) !important;
 }
+.admin-atelier.admin-workbench.admin-studio .st-root .st-input:is(:disabled, [readonly]) {
+  border-bottom-style: dashed !important;
+  background-color: transparent !important;
+}
+/* 長い文の欄は、下の線に加えて紙をわずかに沈め、書く所の広さを見せる（枠では囲まない）。 */
 .st-input--area {
   min-height: 96px;
-  padding-block: 10px;
+  padding: 10px 10px 8px;
   resize: vertical;
-  line-height: 1.7;
+  line-height: 1.8;
 }
-/* 押す物（2026-12-10）: ふだんは細い枠と墨の字。墨の面は --primary（その画面でいちばん強い1操作）だけ。
-   以前は灰色の面で、選ぶ物の白い箱・墨の箱と1行に並ぶと、どれが押す物か見分けにくかった。
-   押すと少し縮む（0.97）。指で押したあとに hover が残る端末では、hover の色を出さない。 */
+.st-root .st-input.st-input--area {
+  background-color: rgba(var(--admin-ink-rgb), 0.035) !important;
+}
+/* 押す物: 字と字の下の線。押せる所は字の周りに広く取る。 */
 .st-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-height: var(--admin-choice-h);
-  padding: 0 14px;
-  border: 1px solid var(--st-edge);
-  border-radius: var(--st-radius);
-  background: transparent;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--st-ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.14em;
   white-space: nowrap;
   cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--st-rule);
+  text-underline-offset: 6px;
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
     color 0.16s ease,
-    transform 0.16s var(--st-ease);
+    text-decoration-color 0.16s ease,
+    opacity 0.16s ease;
 }
 @media (hover: hover) {
   .st-button:hover:not(:disabled) {
-    border-color: rgba(var(--admin-ink-rgb), 0.42);
-    background: rgba(var(--admin-ink-rgb), 0.04);
+    text-decoration-color: currentColor;
   }
 }
+/* 押した瞬間は字を少し薄く（線は残す）。箱が無いので、縮む動きはやめた。 */
 .st-button:active:not(:disabled) {
-  transform: scale(0.97);
+  opacity: 0.55;
 }
-/* まとめて選ぶ（選んでいる間は「選び終える」）。入っている間は墨の枠と薄い地。 */
+/* まとめて選ぶ（選んでいる間は「選び終える」）。入っている間は墨の線。 */
 .st-button[aria-pressed="true"] {
-  border-color: var(--st-ink);
-  background: rgba(var(--admin-ink-rgb), 0.07);
+  text-decoration-color: currentColor;
 }
 .st-button--primary {
-  border-color: var(--st-ink);
-  background: var(--st-ink);
-  color: var(--st-paper);
+  text-decoration-color: currentColor;
 }
 .st-button--danger {
-  border-color: var(--st-danger);
-  background: var(--st-danger);
-  color: var(--st-paper);
-}
-@media (hover: hover) {
-  .st-button--primary:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--st-ink) 84%, var(--st-paper));
-    background: color-mix(in srgb, var(--st-ink) 84%, var(--st-paper));
-  }
-  .st-button--danger:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--st-danger) 86%, var(--st-ink));
-    background: color-mix(in srgb, var(--st-danger) 86%, var(--st-ink));
-  }
+  color: var(--st-danger);
+  text-decoration-color: currentColor;
 }
 .st-button:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
+  text-decoration-color: transparent;
   cursor: default;
 }
 .st-link {
@@ -970,10 +979,12 @@
   background: none;
   color: var(--st-quiet);
   font: inherit;
-  font-size: 14px;
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
   text-decoration: underline;
+  text-decoration-thickness: 1px;
   text-decoration-color: transparent;
-  text-underline-offset: 4px;
+  text-underline-offset: 6px;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -998,121 +1009,82 @@
 .st-link--danger:focus-visible {
   color: var(--st-danger);
 }
-/* 選ぶ物（2〜4択）: 1本の帯の上を、墨の面が選んだ物へ動く（2026-12-10）。
-   帯は入力欄と同じ白い地と枠。選んだ物は墨の地に紙の字（2026-11-12 の決まり。以前の、灰色の枠の中で
-   選んだ物だけ紙色になる形は見分けにくかった）。以前は選択肢ごとに離れた箱で、道具の1行に枠がいくつも並んでいた。
-   帯の枠は box-shadow で描いて高さに足さない: 押せる高さは共通の --admin-choice-h（PC 36px・スマホ 44px）の
-   まま、隣のボタンと高さが揃う。選択肢は同じ幅（墨の面は i 番目へ 幅×i だけ動く）。
-   墨の面の位置は :has() で決める。:has() の無い古いブラウザでは、選んだ物そのものを墨にする。 */
+/* 選ぶ物（2〜4択）: 言葉を並べる。選んだ言葉は墨の字と下の線、ほかは控えめな色。
+   最初の言葉は左に寄せる（右の欄で、ほかの段の中身と左の端が揃うように）。 */
 .st-seg {
-  --st-seg-n: 2;
-  --st-seg-i: 0;
-  position: relative;
-  isolation: isolate;
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  display: inline-flex;
+  align-items: center;
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
-  border-radius: var(--st-radius);
-  background: var(--admin-field-bg);
-  box-shadow: inset 0 0 0 1px var(--admin-field-border);
-}
-.st-seg::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: calc(100% / var(--st-seg-n));
-  border-radius: var(--st-radius);
-  background: var(--st-ink);
-  transform: translateX(calc(100% * var(--st-seg-i)));
-  transition: transform 0.22s var(--st-ease);
-}
-.st-seg:has(> :nth-child(3)) {
-  --st-seg-n: 3;
-}
-.st-seg:has(> :nth-child(4)) {
-  --st-seg-n: 4;
-}
-.st-seg:has(> :nth-child(2)[aria-pressed="true"]) {
-  --st-seg-i: 1;
-}
-.st-seg:has(> :nth-child(3)[aria-pressed="true"]) {
-  --st-seg-i: 2;
-}
-.st-seg:has(> :nth-child(4)[aria-pressed="true"]) {
-  --st-seg-i: 3;
-}
-.st-seg:not(:has(> [aria-pressed="true"]))::before {
-  opacity: 0;
 }
 .st-seg__item {
+  --st-seg-pad: 0.62em;
   position: relative;
   min-width: 0;
   min-height: var(--admin-choice-h);
-  padding: 0 14px;
+  padding: 0 var(--st-seg-pad);
   border: 0;
-  border-radius: var(--st-radius);
-  background: transparent;
-  color: var(--st-ink);
+  border-radius: 0;
+  background: none;
+  color: var(--st-quiet);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.14em;
   cursor: pointer;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.22s var(--st-ease);
+  transition: color 0.16s ease;
 }
-.st-seg__item[aria-pressed="true"] {
-  color: var(--st-paper);
-  cursor: default;
+/* 右の欄・作る欄では、最初の言葉を左に寄せる（ほかの段の中身と左の端が揃うように）。 */
+:is(.st-section__body, .st-side__create, .st-field) .st-seg__item:first-child {
+  padding-left: 0;
 }
-/* 選んでいない物に触れると、墨の面と同じ形の薄い地が出る。 */
-.st-seg__item::before {
+/* 字の下の線。字間の最後のぶん（0.14em）は引かない。 */
+.st-seg__item::after {
   content: "";
   position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: var(--st-radius);
-  background: rgba(var(--admin-ink-rgb), 0.07);
-  opacity: 0;
-  transition: opacity 0.14s ease;
+  left: var(--st-seg-pad);
+  right: calc(var(--st-seg-pad) + 0.14em);
+  top: calc(50% + 0.5em + 5px);
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.24s var(--st-ease);
+}
+:is(.st-section__body, .st-side__create, .st-field) .st-seg__item:first-child::after {
+  left: 0;
+}
+.st-seg__item[aria-pressed="true"] {
+  color: var(--st-ink);
+  cursor: default;
+}
+.st-seg__item[aria-pressed="true"]::after {
+  transform: none;
 }
 @media (hover: hover) {
-  .st-seg__item[aria-pressed="false"]:hover:not(:disabled)::before {
-    opacity: 1;
+  .st-seg__item[aria-pressed="false"]:hover:not(:disabled) {
+    color: var(--st-ink);
   }
 }
 .st-seg__item:disabled {
   cursor: default;
   opacity: 0.45;
 }
-@supports not selector(:has(*)) {
-  .st-seg::before {
-    display: none;
-  }
-  .st-seg__item[aria-pressed="true"] {
-    background: var(--st-ink);
-  }
-}
 .st-seg--small .st-seg__item {
-  padding: 0 12px;
-  font-size: 13px;
+  --st-seg-pad: 0.7em;
 }
+/* 確かめる欄（消す前など）: 左の赤い細い線と字だけ。面は塗らない。 */
 .st-confirm {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--st-radius);
-  background: color-mix(in srgb, var(--st-danger) 9%, var(--st-paper));
-  font-size: 14px;
+  gap: 4px;
+  padding: 2px 0 2px 14px;
+  border-left: 1px solid var(--st-danger);
+  font-size: 13px;
+  letter-spacing: 0.06em;
 }
 .st-confirm p {
   margin: 0;
@@ -1120,13 +1092,13 @@
 .st-confirm__actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 18px;
 }
 .st-confirm--inline {
   flex-direction: row;
   align-items: center;
   flex-wrap: wrap;
-  padding: 6px 10px;
+  column-gap: 18px;
 }
 
 /* ── シリーズの画面 ─────────────────────────────── */
@@ -1589,7 +1561,16 @@
      以前は白い箱と左の線で、帯の中に箱が1つだけ浮いていた。 */
   .st-side__item[aria-current="page"] {
     background: none;
-    box-shadow: inset 0 -2px 0 var(--st-ink);
+    font-weight: 500;
+  }
+  .st-side__item[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: calc(50% + 0.5em + 6px);
+    height: 1px;
+    background: var(--st-ink);
   }
   .st-side__label,
   .st-side__hint,
@@ -1620,7 +1601,7 @@
     left: 0;
     width: 100%;
     max-height: 72vh;
-    border-radius: 6px 6px 0 0;
+    border-radius: 0;
     animation-name: st-rise;
   }
   /* まとめて選んでいる最中は、下の1行だけ（写真を続けて押せるように）。 */
@@ -1697,12 +1678,12 @@
   .st-seg__item,
   .st-button,
   .st-side__item { min-height: 44px; }
-  .st-seg.st-seg--small .st-seg__item { min-width: 44px; min-height: 44px; height: auto; }
+  /* 1字の言葉（小・中・大）も、押せる幅は 44px（字の左右を広く取る。線は字の幅だけ）。 */
+  .st-seg.st-seg--small .st-seg__item { --st-seg-pad: 15px; min-height: 44px; height: auto; }
   .st-ax-btn.st-link,
   .st-series-head__actions .st-link { display: inline-flex; align-items: center; min-height: 44px; }
   /* 道具の行（大きさ・まとめて選ぶ・写真を加える）は、390px で1行に収める。 */
-  .st-toolbar__tools .st-button { padding-inline: 12px; }
-  .st-toolbar__tools .st-seg.st-seg--small .st-seg__item { min-width: 40px; padding-inline: 0; }
+  .st-toolbar__tools .st-button { padding-inline: 8px; }
   .st-step .st-link,
   .st-inspector__head .st-link { min-width: 44px; justify-content: center; }
 }
@@ -1713,8 +1694,7 @@
 @media (max-width: 767px) {
   .st-toolbar__tools { gap: 6px; }
   .st-toolbar__tools .st-seg.st-seg--small { gap: 0; padding: 0; }
-  .st-toolbar__tools .st-seg.st-seg--small .st-seg__item { min-width: 38px; padding-inline: 0; }
-  .st-toolbar__tools .st-button { padding-inline: 10px; white-space: nowrap; }
+  .st-toolbar__tools .st-button { padding-inline: 8px; white-space: nowrap; }
 }
 
 /* 2026-12-10: スマホの道具の帯を組み直した。上の「1行に収める」は折り返しを止める形（nowrap）だったので、
@@ -1748,8 +1728,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: 8px 0;
+    gap: 2px 14px;
+    padding: 4px 0;
     background: var(--st-paper);
   }
   .st-toolbar__actions > .st-button--primary {
@@ -1768,12 +1748,11 @@
      以前は隣の「選ぶのをやめる」と同じ灰色の文字で、押せる物に見えにくかった。 */
   .st-inspector[data-collapsed] .st-inspector__toggle {
     min-height: 44px;
-    padding: 0 16px;
-    border-radius: var(--st-radius);
-    background: var(--st-ink);
-    color: var(--st-paper);
-    font-weight: 600;
-    text-decoration: none;
+    padding: 0 4px;
+    color: var(--st-ink);
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    text-decoration-color: currentColor;
   }
 }
 

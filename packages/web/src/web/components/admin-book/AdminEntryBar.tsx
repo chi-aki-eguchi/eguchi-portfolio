@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { adminApi, api, jsonOrThrow } from "../../lib/api";
 import "./admin-book.css";
+import { useAdminType } from "./admin-type";
 
 /**
  * `?from=` で渡された戻り先を確かめる。同じサイトの /admin から始まる相対の道だけ受け取り、
@@ -38,6 +39,7 @@ export function AdminEntryBar({
   /** 「その他」の中で今いる場所に印を付ける画面。 */
   page?: "pages";
 }) {
+  useAdminType();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const toolsId = useId();

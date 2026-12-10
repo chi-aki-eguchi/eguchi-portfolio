@@ -76,7 +76,9 @@ test.describe("admin — 全体デバッグスイープ", () => {
       );
       // 「公開サイトの書体でないこと」を否定形で書かない。オーナーが偶然
       // 同じ書体を選ぶと誤検知する。admin 自身の書体が出ていることを直接見る。
-      expect(adminShell.sidebarFont).toContain("Hiragino Sans");
+      // 2026-12-10 三回目から、上の帯は管理画面だけの本の書体（admin-book.css の
+      // "Aki Admin Latin" と明朝）。公開サイトの "Aki Latin" とは別の名前にしてある。
+      expect(adminShell.sidebarFont).toContain("Aki Admin Latin");
 
       const title = page.locator(".admin-page-header__title").first();
       if ((await title.count()) > 0) {

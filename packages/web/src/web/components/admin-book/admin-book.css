@@ -1,7 +1,20 @@
 /* 写真集の管理画面（2026-09-23 試作）。
    公開サイトの写真集と同じ紙・同じ書体・同じベタ焼き。
    枠線の箱・角丸のボタン・細い区切り線の並びをやめ、面の濃淡と文字で分ける。
-   色は adminThemeFromSettings（公開サイトの明るい配色から作る）を使う。 */
+   色は adminThemeFromSettings（公開サイトの明るい配色から作る）を使う。
+   2026-12-10 三回目: 上の帯・下の入口の字を、試作「一冊の写真集」と同じ組（明朝と欧文、広い字間）にする。
+   英字は公開サイトの Aki Latin（develop/aki-edition.css）と同じファイル（Cormorant Infant）。ただし数字は外す:
+   この書体の数字は小文字の高さの旧式の数字だけで（並び数字に切り替える機能が無い）、「1つ前へ」の 1 が「ı」に、
+   数や日付が小さく沈んで読みにくかった（2026-12-10 実測）。数字は明朝（Shippori Mincho）の並び数字になる。
+   公開サイトの Aki Latin とは字の範囲が違うので、別の名前にする。 */
+@font-face {
+  font-family: "Aki Admin Latin";
+  src: url("/fonts/aki/cormorant-infant-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  size-adjust: 108%;
+  unicode-range: U+0020-002F, U+003A-007E, U+00A0-00FF, U+2010-2015, U+2018-201D, U+2026;
+}
 
 .admin-book-root {
   --admin-text-note: 13px;
@@ -11,6 +24,7 @@
   --bench-quiet: rgba(var(--admin-ink-rgb), 0.66);
   --bench-soft: var(--admin-paper-soft);
   --bench-deep: var(--admin-paper-deep);
+  --aki-serif: "Aki Admin Latin", "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
   background: var(--admin-paper) !important;
   color: var(--admin-ink);
   height: 100dvh;
@@ -25,47 +39,59 @@
 }
 
 /* ── 上の帯 ─────────────────────────────── */
+/* 三回目: 名前・入口・道具とも明朝。入口の字間は試作の帯と同じく広く（0.3em）、いまいる所は字の下の細い線。 */
 .admin-book__bar {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 2.5rem;
+  gap: 3rem;
   padding: 0 28px;
   height: 64px;
   background: var(--admin-paper);
+  font-family: var(--aki-serif);
+  font-weight: 500;
+  font-synthesis: none;
+  letter-spacing: 0.06em;
 }
+.admin-book__bar :is(button, a) { font-family: inherit; font-weight: inherit; }
 .admin-book__name {
   margin: 0;
-  font-size: 16px;
-  letter-spacing: 0.03em;
+  font-size: 14px;
+  letter-spacing: 0.2em;
   white-space: nowrap;
 }
 .admin-book__name-sub {
-  margin-left: 0.4em;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  margin-left: 0.7em;
+  font-size: 10.5px;
+  letter-spacing: 0.3em;
   color: var(--bench-quiet);
 }
 .admin-book__tabs {
   display: flex;
-  gap: 1.75rem;
+  gap: 2.1rem;
   height: 100%;
 }
 .admin-book__tab {
   position: relative;
   padding: 0 2px;
-  font-size: 14px;
+  font-size: 13.5px;
+  letter-spacing: 0.3em;
   color: var(--bench-quiet);
   background: none;
   border: 0;
+  transition: color 0.16s ease;
+}
+@media (hover: hover) {
+  .admin-book__tab:hover:not(:disabled) { color: var(--bench-ink); }
 }
 .admin-book__tab[aria-current="page"] { color: var(--bench-ink); }
+/* 字の下 6px に、字の幅だけの線（字間の最後のぶんは引かない）。 */
 .admin-book__tab[aria-current="page"]::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 14px;
+  left: 2px;
+  right: calc(2px + 0.3em);
+  top: calc(50% + 0.5em + 6px);
   height: 1px;
   background: var(--bench-ink);
 }
@@ -80,15 +106,19 @@
   white-space: nowrap;
 }
 .admin-book__tool {
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
   color: var(--bench-ink);
   background: none;
   border: 0;
+  text-decoration: none;
+  transition: color 0.16s ease;
 }
 .admin-book__tool kbd {
-  margin-left: 0.35em;
+  margin-left: 0.5em;
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
   color: var(--bench-quiet);
 }
 .admin-book__tool--quiet { color: var(--bench-quiet); }
@@ -832,23 +862,39 @@
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 2.2rem;
   white-space: nowrap;
+}
+.admin-book__quick .admin-book__tool {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.16s ease;
+}
+@media (hover: hover) {
+  .admin-book__quick .admin-book__tool:hover { text-decoration-color: currentColor; }
 }
 .admin-book__menu-wrap { margin-left: 0; position: relative; }
 .admin-book__menu {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
-  padding: 0 12px;
-  font-size: 13px;
+  padding: 0 2px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
   color: var(--bench-ink);
   background: none;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.16s ease;
 }
 .admin-book__menu:hover,
-.admin-book__menu[aria-expanded="true"] { background: var(--bench-soft); }
+.admin-book__menu[aria-expanded="true"] { text-decoration-color: currentColor; }
 .admin-book__tools { display: none; }
 .admin-book__tools[data-open] {
   position: absolute;
@@ -860,24 +906,27 @@
   align-items: stretch;
   gap: 0;
   min-width: 13rem;
-  padding: 6px;
+  padding: 10px 0;
   white-space: nowrap;
   background: var(--admin-paper);
-  border: 1px solid var(--admin-line);
-  border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14);
+  border: 0;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px rgba(var(--admin-ink-rgb), 0.06),
+    0 18px 44px rgba(0, 0, 0, 0.12);
 }
 .admin-book__tools[data-open] .admin-book__tool {
   display: flex;
   align-items: center;
   width: 100%;
   min-height: 40px;
-  padding: 0 12px;
-  font-size: 14px;
+  padding: 0 22px;
+  font-size: 13px;
+  letter-spacing: 0.16em;
   text-align: left;
-  border-radius: 8px;
+  border-radius: 0;
 }
-.admin-book__tools[data-open] .admin-book__tool:hover { background: var(--bench-soft); }
+.admin-book__tools[data-open] .admin-book__tool:hover { background: none; color: var(--bench-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
 .admin-book__tools[data-open] .admin-book__lang {
   display: flex;
   align-items: center;
@@ -970,7 +1019,7 @@
     gap: 0;
     overflow: visible;
     background: var(--admin-paper);
-    border-top: 1px solid var(--admin-line);
+    border-top: 1px solid rgba(var(--admin-ink-rgb), 0.08);
   }
   .admin-book__tab,
   .admin-book__tab--link,
@@ -983,24 +1032,25 @@
     height: 56px;
     padding: 0;
     font-size: 13px;
+    letter-spacing: 0.2em;
     color: var(--bench-quiet);
     background: none;
     border: 0;
     border-radius: 0;
     white-space: nowrap;
   }
-  /* いまの場所：濃い字・太字・上に 2px の印。開いている「メニュー」も同じ印。 */
+  /* いまの場所：墨の字と、字の下の短い線（試作の、いま見ている所の印と同じ細さ）。開いている「メニュー」も同じ。 */
   .admin-book__tab[aria-current="page"],
-  .admin-book__barmenu[aria-expanded="true"] { color: var(--bench-ink); font-weight: 600; }
+  .admin-book__barmenu[aria-expanded="true"] { color: var(--bench-ink); }
   .admin-book__tab[aria-current="page"]::after,
   .admin-book__barmenu[aria-expanded="true"]::after {
     content: "";
     position: absolute;
-    top: 0;
+    top: calc(50% + 0.5em + 7px);
     bottom: auto;
-    left: 22%;
-    right: 22%;
-    height: 2px;
+    left: calc(50% - 8px);
+    right: calc(50% - 8px);
+    height: 1px;
     background: var(--bench-ink);
   }
   .admin-book .st-toast,
@@ -1024,7 +1074,7 @@
   }
   .admin-book__tools[data-open] .admin-book__tool,
   .admin-book__tools[data-open] .admin-book__tool--narrow,
-  .admin-book__tools[data-open] .admin-book__lang { min-height: 48px; font-size: 15px; }
+  .admin-book__tools[data-open] .admin-book__lang { min-height: 48px; font-size: 14px; letter-spacing: 0.16em; }
   /* JP / EN は 10px・32px 角だった（styles.css が !important で縛るので、こちらも !important）。
      文字は 14px、押す所は 44px 角に（2026-11-12）。 */
   .admin-atelier.admin-atelier.admin-atelier .admin-book__tools .admin-language-toggle { font-size: 14px !important; gap: 4px; }
@@ -1060,15 +1110,14 @@
   --bench-ink: var(--admin-ink);
   --bench-quiet: color-mix(in srgb, var(--admin-ink) 66%, var(--admin-paper));
   --bench-soft: color-mix(in srgb, var(--admin-paper) 97.5%, var(--admin-ink));
-  /* 書体・字間・行の高さは本体（admin-workbench.css の --admin-font-ui ほか）と同じ値にする。
+  /* 書体・字間・行の高さは本体（上の .admin-book__bar）と同じ値にする。
      本体と行き来しても、入口の位置が 1px も動かないように（1920px で実測して合わせた）。 */
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
-  letter-spacing: normal;
+  --aki-serif: "Aki Admin Latin", "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-family: var(--aki-serif);
+  font-weight: 500;
+  font-synthesis: none;
+  letter-spacing: 0.06em;
   line-height: 1.85;
-}
-.abar .admin-book__name {
-  font-family: var(--font-ja, "Shippori Mincho", "Hiragino Mincho ProN", serif);
-  letter-spacing: 0.03em;
 }
 /* この2画面は a に「親の色」を、button に「親の書体と大きさ」を掛けている（.pp-root a ほか）。
    入口は本体と同じ色・大きさにしたいので、ここで決め直す。以前はスマホで、今いない入口まで

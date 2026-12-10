@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import "./admin-book.css";
+import { useAdminType } from "./admin-type";
 
 /**
  * 管理画面の入口（2026-09-26 作り直し）。`library` は従来の写真の一覧
@@ -70,6 +71,7 @@ export function BookAdminShell({
   language?: "ja" | "en";
 }) {
   const en = language === "en";
+  useAdminType();
   const tabs: { id: BookAdminView; label: string; hint: string }[] = en
     ? [
         { id: "photos", label: "Photos", hint: "Add, publish, place in series, order" },

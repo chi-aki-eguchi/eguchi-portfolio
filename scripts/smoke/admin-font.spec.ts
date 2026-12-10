@@ -42,8 +42,14 @@ test.describe("admin — 書体は公開サイト設定から独立している"
     expect(firstFamily(vars.adminTitle)).not.toBe("");
     expect(firstFamily(vars.adminUi)).not.toBe("");
 
-    // 上の入口（写真・シリーズ・サイト）と右の操作。サイト名だけは、公開サイトと
-    // 同じ本の中にいると分かるよう、わざと公開サイトの和文書体で組む（admin-book.css）。
+    // 上の入口（写真・シリーズ・サイト）と右の操作は、2026-12-10 から管理画面の本の書体
+    // （--aki-serif: 欧文 Aki Admin Latin と明朝 Shippori Mincho。admin-book.css）で組む。
+    // 公開サイトの書体変数（--font-ja / --font-en）は使わない（下の2つめの検査）。
+    const book = await page.evaluate(() => {
+      const host = document.querySelector(".admin-book-root");
+      return host ? getComputedStyle(host).getPropertyValue("--aki-serif") : "";
+    });
+    expect(firstFamily(book)).not.toBe("");
     const tabFont = await page
       .locator(".admin-book__tab")
       .first()
@@ -53,8 +59,8 @@ test.describe("admin — 書体は公開サイト設定から独立している"
       .first()
       .evaluate((el) => getComputedStyle(el).fontFamily);
 
-    expect(tabFont).toContain(firstFamily(vars.adminUi));
-    expect(toolFont).toContain(firstFamily(vars.adminUi));
+    expect(tabFont).toContain(firstFamily(book));
+    expect(toolFont).toContain(firstFamily(book));
   });
 
   test("公開サイトの書体変数が変わっても管理画面は動かない", async ({

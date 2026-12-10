@@ -11,6 +11,9 @@
 //   変わらない。
 // - `vite/try-settings.local.json`（git に入れない）があれば、その値も差し替える。
 //   書体などを本番を変えずに試すため。ファイルは毎回読むので、書き換えたら再読み込みだけでよい。
+// - `TRY_OWNER=1` のときだけ、`/api/admin/me` に「ログインしている」と答える（手元だけ）。
+//   オーナーにだけ見える下書き（`?design=volume`、新しい形「一冊の写真集」）を、ログインせずに確かめるため。
+//   管理画面の API はそれ以外ずっと 403 のまま（本番へは何も送らない）。
 import { defineConfig, type Plugin } from "vite";
 import sharp from "sharp";
 import { existsSync, readFileSync } from "fs";
@@ -22,6 +25,7 @@ import { EXHIBITION_DEFAULTS, exhibitionStatus } from "./src/shared/exhibition";
 const TARGET = (process.env.TRY_TARGET || "https://akieguchi.com").replace(/\/$/, "");
 const KIT_PREVIEW = process.env.TRY_KIT === "1";
 const DESIGN = process.env.TRY_DESIGN || "book";
+const OWNER_PREVIEW = process.env.TRY_OWNER === "1";
 const LOCAL_SETTINGS = path.resolve(__dirname, "vite/try-settings.local.json");
 
 function localSettings(): Record<string, string> {
@@ -80,6 +84,13 @@ function readOnlyApi(): Plugin {
         }
         if (!url.startsWith("/api/")) return next();
         const method = req.method ?? "GET";
+        if (OWNER_PREVIEW && method === "GET" && /^\/api\/admin\/me(?:\?|$)/.test(url)) {
+          res.statusCode = 200;
+          res.setHeader("content-type", "application/json");
+          res.setHeader("cache-control", "no-store");
+          res.end(JSON.stringify({ authenticated: true }));
+          return;
+        }
         if ((method !== "GET" && method !== "HEAD") || url.startsWith("/api/admin")) {
           res.statusCode = 403;
           res.setHeader("content-type", "application/json");

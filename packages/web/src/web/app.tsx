@@ -19,6 +19,7 @@ import { EXHIBITION_NAV_LABEL, exhibitionDisplayTitle, publicExhibitions } from 
 import { isServiceOwnerSite } from "../shared/service-visibility";
 import { FILM_PATH, FILM_TITLE } from "../shared/film";
 import { usesAkiEdition } from "./components/develop/aki-edition";
+import { VolumeGate } from "./components/volume/VolumeGate";
 import type { TokyoLang } from "../shared/tokyo-shoot";
 
 // Lazy-load all pages — only the shell is eagerly loaded
@@ -235,6 +236,8 @@ function App() {
     <Provider>
       <PublicAnalytics />
       <ErrorBoundary>
+        {/* 新しい形「一冊の写真集」の下書き（2026-12-11）。`?design=volume` で開き、管理画面にログインしている人にだけ見える。 */}
+        <VolumeGate>
         <Switch>
           {/* Admin — no layout */}
           <Route path="/admin/demo">
@@ -579,6 +582,7 @@ function App() {
             </Layout>
           </Route>
         </Switch>
+        </VolumeGate>
       </ErrorBoundary>
     </Provider>
   );

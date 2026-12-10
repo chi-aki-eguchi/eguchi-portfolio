@@ -25,6 +25,12 @@
       "runtimeExecutable": "env",
       "runtimeArgs": ["TRY_DESIGN=develop", "TRY_IGNORE_LOCAL_SETTINGS=1", "bun", "run", "try"],
       "port": 4400
+    },
+    {
+      "name": "try-volume",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["TRY_DESIGN=develop", "TRY_IGNORE_LOCAL_SETTINGS=1", "TRY_OWNER=1", "bun", "run", "try"],
+      "port": 4400
     }
   ]
 }

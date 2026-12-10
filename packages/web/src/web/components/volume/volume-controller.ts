@@ -510,9 +510,9 @@ export function startVolume(
     const colo = el("section", "vo-sec vo-colophon");
     colo.dataset.info = "1";
     colo.innerHTML = `<h2>${esc(book.name)}${book.nameEn ? `<small>${esc(book.nameEn)}</small>` : ""}</h2>
-${P.lines.length ? `<p>${P.lines.map(esc).join("<br>")}</p>` : ""}
+${P.lines.length ? `<p>${P.lines.map((line) => `<span class="vo-line">${esc(line)}</span>`).join("")}</p>` : ""}
 ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</p>` : ""}
-<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map(esc).join("<br>")}</p>` : ""}<p><a href="${esc(P.askHref)}">ご依頼・ご相談</a></p></div>
+<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${esc(line)}</span>`).join("")}</p>` : ""}<p><a href="${esc(P.askHref)}">ご依頼・ご相談</a></p></div>
 <p class="vo-note">これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p>`;
     home.appendChild(colo);
     sections = $$<HTMLElement>(".vo-sec", home);
@@ -678,9 +678,12 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     if (!tocOpen) return;
     tocOpen = false;
     tocPushed = false;
+    const hadFocus = toc.contains(document.activeElement);
     toc.classList.remove("is-on");
     band.classList.remove("is-away");
     syncInert();
+    // 目次の中にいた注目は、開いた「目次」へ戻す（キーボードで閉じても迷わない）。
+    if (hadFocus) $(".vo-menu", band).focus({ preventScroll: true });
     await wait(480);
     if (!tocOpen) toc.hidden = true;
   }
@@ -1203,6 +1206,14 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     // 目次の中から移るときは、目次（#mokuji）の履歴を置き換える。「戻る」で目次が開き直さないように。
     deps.navigate(href, { replace: fromToc });
   });
+  // キーボードで動かしているあいだだけ、注目している所に枠を出す（volume.css の [data-kbd]）。
+  const KEYS = new Set(["Tab", "Enter", " ", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+  listen(window, "keydown", (event) => {
+    if (KEYS.has((event as KeyboardEvent).key)) root.dataset.kbd = "1";
+  }, true);
+  listen(window, "pointerdown", () => {
+    delete root.dataset.kbd;
+  }, true);
   listen(window, "hashchange", () => {
     if (window.location.hash === "#mokuji") {
       tocPushed = true;
@@ -1308,6 +1319,8 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
       if (themeMeta && themeBefore !== null) themeMeta.content = themeBefore;
       root.innerHTML = "";
       root.classList.remove("vo", "is-dark", "is-ready");
+      delete root.dataset.kbd;
+      delete root.dataset.view;
     },
   };
 }

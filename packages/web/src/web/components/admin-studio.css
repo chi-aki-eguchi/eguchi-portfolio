@@ -416,13 +416,15 @@
 @media (min-width: 768px) {
   .admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button[aria-pressed]:not(.studio-option) { padding: 0 12px; }
 }
-/* 写真・シリーズの画面の切り替え（.st-seg）と、写真の閲覧／選択の切り替えも同じ選んだ印にする。
+/* 「サイト」の画面の選択肢の、選んだ印。
    共通の「aria-pressed の選択状態」の規則（styles.css・薄い地＋下線、強さ 0,8,1）と、「サイト」の選択肢の規則
    （admin-book.css の `.admin-book[data-view="site"] .grid > button.admin-btn-primary`、強さ 0,10,1）に勝つため、
    クラスを重ねる。後者は今回の決まりで不要になった（持ち主が消せる）。
    2026-11-13: Library の閲覧／選択トグル（.admin-library-mode-switcher）は除く。モードの切り替えが実行ボタンと同じ黒塗りだと
-   操作と取り違えるため、薄い面（--studio-hover）で示す（上の 179 行目の規則が効く）。 */
-.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-workbench.admin-studio :is(.st-seg__item, .ax-field > :is(.grid, .flex) > button:not(.studio-option))[aria-pressed="true"] {
+   操作と取り違えるため、薄い面（--studio-hover）で示す（上の 179 行目の規則が効く）。
+   2026-12-10: 写真・シリーズの画面の切り替え（.st-seg）はここから外した。白い台の上を墨のつまみが動く形で、
+   選んだ物そのものは透明のまま studio.css が描く（墨の地に紙の字は同じ）。 */
+.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-atelier.admin-workbench.admin-studio .ax-field > :is(.grid, .flex) > button:not(.studio-option)[aria-pressed="true"] {
   background-color: var(--admin-ink) !important;
   border-color: var(--admin-ink) !important;
   color: var(--admin-paper) !important;

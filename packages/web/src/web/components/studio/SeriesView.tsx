@@ -23,6 +23,7 @@ import {
   type StudioSeries,
 } from "./studio-data";
 import { adminText as tx } from "../../pages/admin-i18n";
+import { TickText } from "./TickText";
 import { JaPhrases } from "../JaPhrases";
 
 /**
@@ -78,6 +79,13 @@ export function SeriesView({
   };
 
   const [creating, setCreating] = useState(false);
+  const createForm = useRef<HTMLFormElement>(null);
+  // 作る欄を開いたら、欄の全体が見える所まで送る（2026-12-10）。スマホでは左の列が横に送る帯になり、
+  // 帯の右端に出る欄の右側が画面の外に隠れていた（以前から。欄を指で書ける幅に広げて目立った）。
+  // PC では、シリーズが多くて欄が左の列の下に隠れているときに、そこまで送る。
+  useEffect(() => {
+    if (creating) createForm.current?.scrollIntoView({ block: "nearest", inline: "end" });
+  }, [creating]);
   const [newTitle, setNewTitle] = useState("");
   const [newKind, setNewKind] = useState<"series" | "work">("series");
   const [newIntroduction, setNewIntroduction] = useState(false);
@@ -154,6 +162,7 @@ export function SeriesView({
         ))}
         {creating ? (
           <form
+            ref={createForm}
             className="st-side__create"
             onSubmit={(e) => {
               e.preventDefault();
@@ -600,7 +609,9 @@ function SeriesEditor({
         <div className="st-toolbar">
           <div className="st-toolbar__title">
             <h2>{tx("写真", "Photos")}</h2>
-            <span className="st-toolbar__count">{tx(`${photos.length}枚`, `${photos.length}`)}</span>
+            <span className="st-toolbar__count">
+              <TickText text={tx(`${photos.length}枚`, `${photos.length}`)} n={photos.length} />
+            </span>
             <button type="button" className="st-ax-btn st-link" onClick={() => onShowInLibrary(series.id)}>
               {tx("写真の画面で開く", "Open in Photos")}
             </button>
@@ -666,12 +677,21 @@ function SeriesEditor({
           scrollRef={scrollRef}
           reveal={reveal}
           empty={
-            <p>
-              {tx(
-                "まだ写真がありません。新しい写真は「パソコンから取り込む」で、登録済みの写真は「写真の一覧から加える」で入れます。ここへ写真を落としても取り込めます。",
-                "No photos yet. Bring in new photos with “Import from computer”, or pick ones you already have with “Add from your photos”. You can also drop photos here.",
-              )}
-            </p>
+            <>
+              {/* 空のコンタクトシート: 写真の入る枠を細い線で並べ、下にコマ番号を振る。
+                  ここへ写真を落とせる場所だと、絵で分かるように（2026-12-10）。 */}
+              <div className="st-empty-sheet" aria-hidden="true">
+                {[1, 2, 3, 4].map((n) => (
+                  <span key={n} className="st-empty-sheet__frame" data-n={n} />
+                ))}
+              </div>
+              <p>
+                {tx(
+                  "まだ写真がありません。新しい写真は「パソコンから取り込む」で、登録済みの写真は「写真の一覧から加える」で入れます。ここへ写真を落としても取り込めます。",
+                  "No photos yet. Bring in new photos with “Import from computer”, or pick ones you already have with “Add from your photos”. You can also drop photos here.",
+                )}
+              </p>
+            </>
           }
         />
         {/* 消す操作は、ふだんの設定と並べず、いちばん下に分けて置く（2026-09-30）。
@@ -828,7 +848,7 @@ function PhotoPicker({
       </div>
       <div className="st-dialog__foot">
         <span className="st-note">
-          {tx(`${selected.size}枚を選んでいます`, `${selected.size} selected`)}
+          <TickText text={tx(`${selected.size}枚を選んでいます`, `${selected.size} selected`)} n={selected.size} />
           {/* Shift はキーボードのある画面だけ。スマホでは意味が無く、「Shift で範／囲」と折れていた。 */}
           <span className="st-hint-keyboard">{tx("（Shift で範囲）", " (Shift for a range)")}</span>
         </span>

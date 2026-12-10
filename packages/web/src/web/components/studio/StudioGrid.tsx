@@ -110,7 +110,8 @@ export function StudioGrid({
     });
     return planRows(ratios, {
       width,
-      gap: 6,
+      // 8px: 選んだ写真の角の印（studio.css、写真の縁から 2〜4px 外）が、隣の写真の印と重ならない幅（2026-12-10）。
+      gap: 8,
       targets: [rowHeight],
       maxHeight: rowHeight * 1.7,
       maxPerRow: 14,
@@ -124,6 +125,7 @@ export function StudioGrid({
     const box = boxRef.current;
     if (!scroller || !box) return;
     let frame = 0;
+    let idle = 0;
     const read = () => {
       frame = 0;
       const offset = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
@@ -131,6 +133,13 @@ export function StudioGrid({
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(read);
+      // 送っている間は、マウスの下を流れていく写真に角の印（ピントを探す細い枠）を出さない（studio.css）。
+      // 描き直しを減らすため React の状態にはしない。
+      if (!("scrolling" in box.dataset)) box.dataset.scrolling = "";
+      window.clearTimeout(idle);
+      idle = window.setTimeout(() => {
+        delete box.dataset.scrolling;
+      }, 160);
     };
     read();
     scroller.addEventListener("scroll", onScroll, { passive: true });
@@ -139,6 +148,8 @@ export function StudioGrid({
       scroller.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (frame) cancelAnimationFrame(frame);
+      window.clearTimeout(idle);
+      delete box.dataset.scrolling;
     };
   }, [scrollRef, plan]);
   const margin = 900;
@@ -158,11 +169,26 @@ export function StudioGrid({
     // 上に貼り付いている道具の帯の下は見えていない。帯のぶんを引かずに送ると、移った先の写真の上が
     // 帯に隠れた（PC 1920×1080 で実測: 帯の下端 136px に対して写真の上端 88px。2026-12-10）。
     const stuck = stickyBarHeight(scroller);
-    if (top < scroller.scrollTop + stuck || top + row.height > scroller.scrollTop + scroller.clientHeight)
+    // 写真の上の角の印（縁から 4px 外）まで見えているかで決める。
+    if (top - 4 < scroller.scrollTop + stuck || top + row.height > scroller.scrollTop + scroller.clientHeight)
       scroller.scrollTo({ top: Math.max(0, top - stuck - (stuck ? 8 : 24)) });
     // 移ったときだけ送る（並びが変わるたびには送らない）。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal]);
+
+  // ── 角の印が締まる動き ──
+  // 指やマウスで押して選んだ写真だけ、角の印が外から締まって止まる（カメラのピントが合う形。studio.css の st-lock）。
+  // キーボード（矢印・Enter・Space）や右の欄の「前・次」で移ったときは動かさない（続けて何度も行う操作なので）。
+  // 押したまま引きずった（並べ替えた）ときは click が来ないので付かない。印は動きが終わる頃に外す
+  // （animationend に頼ると、動きを減らす設定や途中で消えたときに印が残り、あとでキーボードで選んだときに動いた）。
+  const [lockId, setLockId] = useState<number | null>(null);
+  const lockTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(lockTimer.current), []);
+  const lockOn = (id: number) => {
+    setLockId(id);
+    window.clearTimeout(lockTimer.current);
+    lockTimer.current = window.setTimeout(() => setLockId(null), 260);
+  };
 
   // ── ドラッグ ──
   const [dragIds, setDragIds] = useState<number[] | null>(null);
@@ -248,6 +274,7 @@ export function StudioGrid({
               data-hidden={p.isPublished === false || undefined}
               data-dragging={dragIds?.includes(p.id) || undefined}
               data-drop={drop}
+              data-lock={lockId === p.id || undefined}
               data-photo-id={p.id}
               aria-pressed={isSelected}
               aria-label={`${p.title || p.filename}${p.isPublished === false ? tx("（非公開）", " (hidden)") : ""}`}
@@ -257,12 +284,11 @@ export function StudioGrid({
               onDragEnd={endDrag}
               onDragOver={(e) => onTileDragOver(e, p.id)}
               onDrop={(e) => onTileDrop(e, p.id)}
-              onClick={(e) =>
-                onSelect(
-                  p.id,
-                  e.shiftKey ? "range" : e.metaKey || e.ctrlKey || pickMode ? "toggle" : "only",
-                )
-              }
+              onClick={(e) => {
+                // e.detail は、キーボード（Enter・Space）で押したときは 0。
+                if (e.detail > 0 && !isSelected) lockOn(p.id);
+                onSelect(p.id, e.shiftKey ? "range" : e.metaKey || e.ctrlKey || pickMode ? "toggle" : "only");
+              }}
             >
               <img
                 src={adminPhotoSrc(p, size === "l" ? 900 : 480, 70)}

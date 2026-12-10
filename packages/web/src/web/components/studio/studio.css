@@ -1,8 +1,28 @@
 /* 写真中心の管理画面（2026-09-26 作り直し）。
    写真が主役。箱と線を重ねず、面の濃淡・余白・文字の大きさで分ける。
-   色は管理画面の配色（--admin-paper / --admin-ink ほか）だけを使う。明暗どちらでも。 */
+   色は管理画面の配色（--admin-paper / --admin-ink ほか）だけを使う。明暗どちらでも。
 
-.st-root {
+   見た目の決まり（2026-12-10 二回目。オーナー「デザイン！ダサい！AI感！いつもの！もっと本気出して！！！」。
+   一回目の手直し（角 8px・丸いつまみ・白い箱を揃えただけ）は、汎用の部品の見た目のままだった）。
+   参照するのは macOS や汎用の部品ではなく、江口さんの公開サイト（写真集）と写真家の道具
+   （docs/specs/admin-renewal-goal.md の「視覚設計の方向」と6つの軸）。写真集をつくる机として組む。
+   - 大小差で見せる。題（画面の題・シリーズの題・窓の題）は本の扉のように大きな明朝、道具の字は小さなゴシック。
+     明朝は 20px 以上の題にだけ使う（細い横線が、小さい字と粗い画面で消えるため）。
+   - 選んだ写真は、カメラの AF の枠（印刷のトンボ）のような4つの角で囲む。写真には重ねず、写真のすき間に描く。
+     マウスを乗せると細い角が出て（ピントを探す）、押すと太い角が外から締まる（合焦）。
+   - 左の列は本の目次。項目と数のあいだを点線でつなぎ、面で塗らず細い罫で区切る。いまいる所は左の短い墨の線。
+   - 右の欄は奥付のような表。左に小さな項目名、右に中身。
+   - 角は立てる（2px、窓だけ 4px）。2026-07-31 の決まり（管理画面の角丸は 2/3/5px）に戻す。
+   - 墨の面は「その画面でいちばん強い1操作」と「選んでいる物」だけ。選ぶ物（.st-seg）は1本の帯の上を
+     墨の面が動く形（選んだ物は墨の地に紙の字。2026-11-12 の決まり）。
+   - 動きは、押した・選んだ・開いた、への返事だけ。小さく速く（0.2 秒前後）。写真そのものは動かさない・濃さも
+     変えない（非公開の写真を薄く見せるのは状態の表示）。キーボードや「前・次」で写真を移るときは動かさない。
+     動きを減らす設定では、位置の動きをやめて濃さだけにする。 */
+
+/* 変数は知らせ（.st-toast）にも渡す。知らせは .st-root の外（Studio.tsx で隣に置く）にあり、
+   変数が届かず角が 0・動きの曲線が既定のままになっていた（2026-12-10 実測）。 */
+.st-root,
+.st-toast {
   --st-ink: var(--admin-ink);
   /* 控えめな文字は --admin-muted の1色（2026-11-12）。ここだけ別の灰色（α0.62・α0.4）で、
      同じ役割の文字が管理画面の中で3色に分かれていた。 */
@@ -15,6 +35,19 @@
   --st-deep: var(--admin-paper-deep);
   --st-accent: var(--admin-accent, #2f6fdf);
   --st-danger: var(--admin-danger, #b3261e);
+  /* 題の書体。上の帯の名前（.admin-book__name）と同じく、公開サイトの和文書体。 */
+  --st-display: var(--font-ja, "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif);
+  /* 角は立てる（2px）。2026-07-31 の決まり（管理画面の角丸は 2/3/5px）。一回目の手直しで「サイト」の画面に
+     合わせて 8px にしたら、汎用の部品の見た目になった（2026-12-10 オーナー「AI感！いつもの！」）。 */
+  --st-radius: 2px;
+  --st-radius-in: 1px;
+  /* 操作に応える動き: すぐ動き出して静かに止まる。 */
+  --st-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* 押す物の枠（細い）。入力欄の枠（--admin-field-border）より薄く、罫（--st-hair）より濃い。
+     0.22 では 1920×1080 の画面（高精細ではない）で枠が消えかけた。 */
+  --st-edge: rgba(var(--admin-ink-rgb), 0.28);
+}
+.st-root {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -41,53 +74,77 @@
 }
 
 /* ── 左の列 ──────────────────────────────────── */
+/* 本の目次のように組む（2026-12-10 二回目）。灰色の面で塗らず、紙の上に置いて右の細い罫で区切る。 */
 .st-side {
   overflow-y: auto;
-  padding: 18px 12px 28px;
-  background: var(--st-soft);
+  padding: 30px 12px 28px 16px;
+  background: var(--st-paper);
+  box-shadow: inset -1px 0 0 var(--st-hair);
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .st-side__list {
   list-style: none;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
 }
 .st-side__list--quiet .st-side__item {
   color: var(--st-quiet);
 }
 .st-side__label {
-  margin: 14px 10px 6px;
-  font-size: var(--admin-text-note);
-  letter-spacing: 0.06em;
+  margin: 22px 8px 8px;
+  font-size: var(--admin-text-micro);
+  letter-spacing: 0.16em;
   color: var(--st-faint);
 }
 .st-side__item {
+  position: relative;
   width: 100%;
-  min-height: 38px;
+  min-height: 34px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 2px;
+  border-radius: 0;
   background: none;
   color: var(--st-ink);
   font-size: 14px;
   text-align: left;
   cursor: pointer;
+  transition: color 0.14s ease;
 }
-.st-side__item:hover {
+/* 触れると、目次の点線と数が濃くなる（行は塗らない）。指で押したあとに hover が残る端末では出さない。 */
+@media (hover: hover) {
+  .st-side__item:hover {
+    color: var(--st-ink);
+  }
+  .st-side__item:hover .st-side__title::after {
+    border-bottom-color: rgba(var(--admin-ink-rgb), 0.55);
+  }
+  .st-side__item:hover .st-side__count {
+    color: var(--st-ink);
+  }
+}
+.st-side__item:active {
   background: rgba(var(--admin-ink-rgb), 0.05);
 }
+/* いまいる所は、太い字と、点線が墨の実線に変わった目次の線。行は塗らない。
+   （左の余白に短い墨の線を置く形は、窓の端に紛れた線に見えた。2026-12-10） */
 .st-side__item[aria-current="page"] {
-  background: var(--st-paper);
-  box-shadow: inset 2px 0 0 var(--st-ink);
+  color: var(--st-ink);
   font-weight: 600;
+}
+.st-side__item[aria-current="page"] .st-side__count {
+  color: var(--st-ink);
+  font-weight: 600;
+}
+.st-side__item[aria-current="page"] .st-side__title::after {
+  border-bottom: 1px solid var(--st-ink);
 }
 .st-side__item[data-drop] {
   background: color-mix(in srgb, var(--st-accent) 16%, transparent);
@@ -100,6 +157,16 @@
   align-items: center;
   gap: 6px;
 }
+/* 目次の点線（項目と数をつなぐ）。 */
+.st-side__title::after {
+  content: "";
+  flex: 1 1 auto;
+  min-width: 12px;
+  margin-left: 2px;
+  border-bottom: 1px dotted rgba(var(--admin-ink-rgb), 0.26);
+  transform: translateY(4px);
+  transition: border-bottom-color 0.14s ease;
+}
 .st-side__text {
   min-width: 0;
   overflow: hidden;
@@ -107,17 +174,19 @@
   white-space: nowrap;
 }
 .st-side__count {
-  margin-left: auto;
-  font-size: 13px;
+  min-width: 2ch;
+  font-size: 12px;
+  text-align: right;
   color: var(--st-faint);
   font-variant-numeric: tabular-nums;
   font-weight: 400;
+  transition: color 0.14s ease;
 }
+/* シリーズの表紙の小さな絵。写真と同じく角は丸めない。 */
 .st-side__thumb {
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 2px;
+  width: 30px;
+  height: 30px;
   overflow: hidden;
   background: var(--st-deep);
 }
@@ -148,11 +217,15 @@
 .st-side__create {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
+  gap: 10px;
+  padding: 12px;
   margin-top: 6px;
-  border-radius: 2px;
+  border-radius: var(--st-radius);
   background: var(--st-paper);
+  box-shadow: 0 0 0 1px var(--st-line);
+}
+.st-side__create .st-seg {
+  width: 100%;
 }
 .st-side__create-actions {
   display: flex;
@@ -161,8 +234,10 @@
 }
 
 /* ── 真ん中 ──────────────────────────────────── */
+/* 横には送らない（写真の角の印や、その締まる動きが余白の外へ出ても、横の送りを作らない）。 */
 .st-main {
   position: relative;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 0 28px 72px;
   min-width: 0;
@@ -185,19 +260,39 @@
   gap: 12px;
   min-width: 0;
 }
-.st-toolbar__title h2 {
+/* 画面の題は明朝（上の「見た目の決まり」）。管理画面の共通の見出しの決まり
+   （styles.css の `.admin-atelier h2`: ゴシック・字間 0.06em）より強く書く。
+   写真の画面の題と、シリーズの画面の題（.st-title-input）は同じ大きさ（PC 34px・スマホ 26px）。
+   本の扉のように大きく置き、道具の小さな字との大小差で見せる。画面を切り替えたときに、題の大きさが跳ねないように。 */
+.st-root .st-toolbar__title h2 {
   margin: 0;
-  font-size: var(--admin-text-page);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-family: var(--st-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+@media (max-width: 760px) {
+  .st-root .st-toolbar__title h2 {
+    font-size: 26px;
+  }
+}
+/* 写真の画面では、題の上を広く空ける（本の扉の天）。 */
+.st-workspace:not(.st-workspace--series) .st-toolbar {
+  padding-top: 28px;
+}
+/* シリーズの画面では、題はシリーズの名前。写真の段の見出しは一段小さくする。 */
+.st-root .st-workspace--series .st-toolbar__title h2 {
+  font-size: 20px;
+}
 .st-toolbar__count {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--st-quiet);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 /* 右の欄が開いても道具の並びを動かさない（2026-09-30）。以前は探す欄が 320px の
    固定幅で、写真を1枚押して右の欄が開くたびに道具が2段目へ折れ、押そうとした
@@ -266,9 +361,12 @@
 }
 
 /* ── 写真の段 ─────────────────────────────────── */
+/* 上を 6px あける: 一段目の写真の上の角の印（縁から 4px 外）が、上に貼り付いた道具の帯
+   （紙の色の地）に隠れていた（2026-12-10）。 */
 .st-grid {
   position: relative;
   min-height: 240px;
+  margin-top: 6px;
   border-radius: 2px;
 }
 .st-grid[data-file-over] {
@@ -280,15 +378,45 @@
   color: var(--st-quiet);
   max-width: 34rem;
 }
+/* 空のシリーズ（SeriesView.tsx）: 写真の入る枠を、何も写っていないコンタクトシートのように細い線で並べ、
+   枠の下にコマ番号（フィルムの縁の数字）を振る。写真を持って来ると枠が墨になる（2026-12-10）。 */
+.st-empty-sheet {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 30px;
+}
+.st-empty-sheet__frame {
+  position: relative;
+  flex: 0 1 120px;
+  aspect-ratio: 3 / 2;
+  box-shadow: inset 0 0 0 1px var(--st-line);
+  transition: box-shadow 0.14s ease;
+}
+.st-empty-sheet__frame::after {
+  content: attr(data-n);
+  position: absolute;
+  left: 1px;
+  top: calc(100% + 6px);
+  font: 11px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: var(--st-faint);
+}
+.st-grid[data-file-over] .st-empty-sheet__frame {
+  box-shadow: inset 0 0 0 1px var(--st-ink);
+}
+/* 写真はプリントとして扱い、角を丸めない（2026-12-10）。写真そのものには何も足さず、濃さも変えない。 */
 .st-tile {
   position: absolute;
   padding: 0;
   margin: 0;
   border: 0;
-  border-radius: 3px;
-  overflow: hidden;
+  border-radius: 0;
   background: rgba(var(--admin-ink-rgb), 0.06);
   cursor: pointer;
+  /* 角の印（下の ::after）の色・太さ・長さ。 */
+  --st-mark-c: var(--st-ink);
+  --st-mark-w: 2px;
+  --st-mark-l: 16px;
 }
 .st-tile__img {
   display: block;
@@ -301,9 +429,53 @@
 .st-tile[data-hidden] .st-tile__img {
   opacity: 0.4;
 }
+/* 角の印（2026-12-10 二回目）。選んだ写真を、カメラの AF の枠（印刷のトンボ）のような4つの角で囲む。
+   写真のすき間（8px、StudioGrid.tsx）の中、写真の縁から 2〜4px の所に描き、写真には重ねない。
+   隣り合う2枚を選ぶと、すき間の真ん中で印が背中合わせに並ぶ（コンタクトシートのトンボの形）。
+   以前の青い枠は、管理画面の一括の「押された状態」の決まり（styles.css、!important の box-shadow）に
+   消されていて、写真を選んでも印が出ていなかった（2026-12-10、拡大して確認）。 */
+.st-tile::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(var(--st-mark-c) 0 0) left top / var(--st-mark-l) var(--st-mark-w),
+    linear-gradient(var(--st-mark-c) 0 0) left top / var(--st-mark-w) var(--st-mark-l),
+    linear-gradient(var(--st-mark-c) 0 0) right top / var(--st-mark-l) var(--st-mark-w),
+    linear-gradient(var(--st-mark-c) 0 0) right top / var(--st-mark-w) var(--st-mark-l),
+    linear-gradient(var(--st-mark-c) 0 0) left bottom / var(--st-mark-l) var(--st-mark-w),
+    linear-gradient(var(--st-mark-c) 0 0) left bottom / var(--st-mark-w) var(--st-mark-l),
+    linear-gradient(var(--st-mark-c) 0 0) right bottom / var(--st-mark-l) var(--st-mark-w),
+    linear-gradient(var(--st-mark-c) 0 0) right bottom / var(--st-mark-w) var(--st-mark-l);
+  background-repeat: no-repeat;
+}
 .st-tile[data-selected] {
-  box-shadow: 0 0 0 3px var(--st-accent);
   z-index: 1;
+}
+.st-tile[data-selected]::after {
+  opacity: 1;
+}
+/* マウスを乗せると、細く薄い角が出る（ピントを探している形）。送っている間は出さない（StudioGrid.tsx）。 */
+@media (hover: hover) {
+  .st-grid:not([data-scrolling]) .st-tile:not([data-selected]):hover::after {
+    --st-mark-c: rgba(var(--admin-ink-rgb), 0.42);
+    --st-mark-w: 1px;
+    opacity: 1;
+  }
+}
+/* 指やマウスで選んだときだけ、角が外から締まって止まる（合焦）。写真は動かない。 */
+.st-tile[data-selected][data-lock]::after {
+  animation: st-lock 0.2s var(--st-ease);
+}
+/* 1.04: 角の印は写真の縁から 4px 外にあり、拡大のぶんと合わせても、スマホの余白（14px）の中に収まる。 */
+@keyframes st-lock {
+  from {
+    opacity: 0.25;
+    transform: scale(1.04);
+  }
 }
 .st-tile[data-dragging] {
   opacity: 0.35;
@@ -314,9 +486,12 @@
 .st-tile[data-drop="after"] {
   box-shadow: 5px 0 0 0 var(--st-accent);
 }
-.st-tile:focus-visible {
+/* キーボードの輪は写真の縁にぴったり付ける（角の印は 2〜4px 外。重ならないように）。
+   スタジオのボタンの輪（admin-studio.css、外へ 2px）より強く書く。 */
+.st-tile:focus-visible,
+.admin-atelier.admin-workbench.admin-studio .st-tile:focus-visible {
   outline: 2px solid var(--st-accent);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 .st-tile__marks {
   position: absolute;
@@ -324,50 +499,72 @@
   bottom: 6px;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 3px;
   pointer-events: none;
 }
+/* 写真の上の印（表紙・非公開ほか）は、紙の色の小さな札（2026-12-10）。以前の黒い丸い札は、
+   写真の上でいちばん強い物になっていた。暗い表示では札も暗くなる。 */
 .st-tile__mark {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.62);
-  color: #fff;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--st-paper) 90%, transparent);
+  color: var(--st-ink);
   font-size: var(--admin-text-micro);
+  font-weight: 500;
+  letter-spacing: 0.04em;
   line-height: 18px;
 }
+/* まとめて選ぶ間の四角い印。選ぶと墨（暗い表示では明るい色）で埋まり、✓が出る。角は立てる。 */
 .st-tile__check {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
   border: 2px solid #fff;
-  background: rgba(0, 0, 0, 0.25);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.16),
+    0 1px 3px rgba(0, 0, 0, 0.18);
   pointer-events: none;
+  transition:
+    background-color 0.16s var(--st-ease),
+    border-color 0.16s var(--st-ease);
 }
 .st-tile[data-selected] .st-tile__check {
-  background: var(--st-accent);
+  border-color: var(--st-paper);
+  background: var(--st-ink);
 }
 .st-tile[data-selected] .st-tile__check::after {
   content: "";
   position: absolute;
-  left: 6px;
-  top: 2px;
+  left: 5px;
+  top: 1px;
   width: 5px;
   height: 10px;
-  border: solid #fff;
+  border: solid var(--st-paper);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
+  animation: st-check-in 0.18s var(--st-ease);
+}
+@keyframes st-check-in {
+  from {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.6);
+  }
 }
 
 /* ── 右の欄 ──────────────────────────────────── */
+/* 写真を選ぶと現れる。PC と引き出し（1180px 以下）は濃さだけで、スマホの下からの欄は少し上がって出る
+   （下の 760px 以下。上の帯の道具の入れ物と同じ 8px・0.2 秒）。中身（Single）は写真ごとに作り直すので、
+   動きは欄そのものにだけ付ける（キーボードの ←→ で写真を移るたびに動かないように）。 */
 .st-inspector {
   overflow-y: auto;
   padding: 18px 20px 40px;
   background: var(--st-paper);
   box-shadow: -1px 0 0 var(--st-hair);
+  animation: st-fade 0.2s var(--st-ease);
 }
 .st-inspector__head {
   display: flex;
@@ -406,7 +603,7 @@
 .st-inspector__body {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 18px;
 }
 .st-inspector__foot {
   display: flex;
@@ -428,7 +625,6 @@
   max-height: 34vh;
   object-fit: contain;
   background: var(--st-soft) center / contain no-repeat;
-  border-radius: 2px;
 }
 .st-preview__cap {
   display: flex;
@@ -437,8 +633,12 @@
   font-size: var(--admin-text-note);
   color: var(--st-quiet);
 }
+/* ファイル名は等幅で（フィルムの縁に焼かれた字のように）。 */
 .st-preview__file {
   color: var(--st-ink);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.02em;
   word-break: break-all;
 }
 .st-strip {
@@ -449,7 +649,6 @@
 .st-strip img {
   height: 52px;
   width: auto;
-  border-radius: 3px;
 }
 .st-strip__more {
   align-self: center;
@@ -457,46 +656,88 @@
   color: var(--st-quiet);
   padding: 0 6px;
 }
+/* 右の欄の1段は、奥付のような表（2026-12-10 二回目）。左に小さな項目名、右に中身（Inspector.tsx の Section）。
+   以前は 16px の太い見出しの下に中身を積み、欄全体が長い1本の書式になっていた。
+   項目名は、管理画面の共通の見出しの決まり（styles.css の .admin-atelier h3: 太さ 500・字間 0.06em）より強く書く。 */
 .st-section {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+}
+.st-root .st-section__title {
+  margin: 0;
+  /* 右の1行目（押す物の高さ）の中ほどに字を揃える。 */
+  padding-top: calc((var(--admin-choice-h) - 18px) / 2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 18px;
+  color: var(--st-quiet);
+}
+/* 中身が入力欄の名前から始まる段（言葉）は、その名前と同じ高さに揃える。 */
+.st-root .st-section:has(> .st-section__body > .st-field:first-child) > .st-section__title {
+  padding-top: 0;
+}
+.st-section__body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
-.st-section__head {
+.st-section__aside {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 10px;
 }
-/* 写真の欄の小見出し。以前は 13px・太さ 600・灰色で、下の欄の名前（15px・400）より弱く、
-   段が逆さまだった（2026-11-12 実測）。16px・600・墨にし、欄の名前（14px・600）より一段上に置く。 */
-.st-section__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.4;
-  color: var(--st-ink);
-}
 .st-section + .st-section {
-  padding-top: 20px;
-  border-top: 1px solid var(--admin-line);
+  padding-top: 18px;
+  border-top: 1px solid var(--st-hair);
+}
+/* 切り替え（公開・媒体）は、欄の幅いっぱいに伸ばさない（道具の帯と同じ、中身の幅）。 */
+.st-section__body > .st-seg {
+  align-self: flex-start;
 }
 .st-context {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-/* 並びのボタン（先頭へ・1つ前へ・1つ後へ・最後へ、2026-10-02）。ドラッグの代わり。 */
+/* 並びのボタン（先頭へ・1つ前へ・1つ後へ・最後へ、2026-10-02）。ドラッグの代わり。
+   4つで1つの操作（どこへ動かすか）なので、細い線で区切った1本の帯にする（2026-12-10）。
+   帯の中では縮む動きを付けず（隙間が開いて見える）、押した間だけ地を濃くする。
+   押せない所は帯の線を残したまま、字だけを薄くする。 */
 .st-order {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0;
 }
-.st-order__btn {
+.st-order .st-order__btn {
+  position: relative;
   padding: 0 6px;
+  border-radius: 0;
   font-size: var(--admin-text-note);
   white-space: nowrap;
+}
+.st-order .st-order__btn + .st-order__btn {
+  margin-left: -1px;
+}
+.st-order .st-order__btn:first-child {
+  border-radius: var(--st-radius) 0 0 var(--st-radius);
+}
+.st-order .st-order__btn:last-child {
+  border-radius: 0 var(--st-radius) var(--st-radius) 0;
+}
+.st-order .st-order__btn:hover:not(:disabled) {
+  z-index: 1;
+}
+.st-order .st-order__btn:active:not(:disabled) {
+  transform: none;
+  background: rgba(var(--admin-ink-rgb), 0.09);
+}
+.st-order .st-order__btn:disabled {
+  opacity: 1;
+  color: color-mix(in srgb, var(--st-ink) 32%, transparent);
 }
 .st-order__pos {
   font-size: var(--admin-text-micro);
@@ -523,15 +764,59 @@
   border-radius: 2px;
   cursor: pointer;
 }
-.st-check:hover {
-  background: rgba(var(--admin-ink-rgb), 0.04);
+@media (hover: hover) {
+  .st-check:hover {
+    background: rgba(var(--admin-ink-rgb), 0.04);
+  }
 }
-.st-check input {
-  width: 22px;
-  height: 22px;
-  /* 選択は黒で。青は、ドラッグ先など「今ここに入る」の合図だけに残す。 */
-  accent-color: var(--st-ink);
+/* チェック（2026-12-10）: 端末の部品の形をやめ、写真の上の「まとめて選ぶ」の印と同じ角の立った四角にする。
+   付いていないときは入力欄と同じ地と枠。付けると墨で埋まり、紙の色の ✓ が小さく弾んで出る（チェックの付き方）。
+   一部の写真だけ入っているときは横線。選択は墨で（青は、ドラッグ先など「今ここに入る」の合図だけに残す）。
+   以前の端末の部品は、暗い表示で付いていない四角が白く塗られ、付いているように見えていた。
+   地・枠・角は、管理画面の共通の入力欄の決まり（styles.css の .admin-atelier input: 透明の地・
+   --admin-line の枠・角、すべて !important）より強く書く。 */
+.st-check input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
   flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--admin-field-border) !important;
+  border-radius: 2px !important;
+  background-color: var(--admin-field-bg) !important;
+  cursor: pointer;
+}
+.st-check input[type="checkbox"]:checked,
+.st-check input[type="checkbox"]:indeterminate {
+  border-color: var(--st-ink) !important;
+  background-color: var(--st-ink) !important;
+}
+.st-check input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--st-paper);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  animation: st-check-in 0.18s var(--st-ease);
+}
+.st-check input[type="checkbox"]:indeterminate::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--st-paper);
+}
+.st-check input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .st-check__label {
   flex: 1;
@@ -546,7 +831,7 @@
 .st-tag {
   flex: none;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--st-deep);
   color: var(--st-quiet);
   font-size: var(--admin-text-micro);
@@ -587,7 +872,7 @@
   min-height: var(--admin-field-h);
   padding: 0 12px;
   border: 1px solid var(--admin-field-border);
-  border-radius: 8px;
+  border-radius: var(--st-radius);
   background: var(--admin-field-bg);
   color: var(--st-ink);
   font: inherit;
@@ -598,12 +883,24 @@
   outline-offset: 0;
   border-color: var(--st-ink);
 }
+/* 上の白い地・枠・角は、管理画面の一括の入力欄の決まり（styles.css の .admin-atelier input: 透明な地・
+   薄い罫・角 3px、!important）に負けて、写真・シリーズの画面だけ入力欄の地が透明だった（2026-12-10 実測）。
+   強さを上げて「サイト」の画面の入力欄（.ax-input）と同じにする。選んだとき・押せないときの形は
+   admin-studio.css の決まり（もっと強い）がそのまま効く。 */
+.st-root .st-input {
+  border: 1px solid var(--admin-field-border) !important;
+  border-radius: var(--st-radius) !important;
+  background-color: var(--admin-field-bg) !important;
+}
 .st-input--area {
   min-height: 96px;
   padding-block: 10px;
   resize: vertical;
   line-height: 1.7;
 }
+/* 押す物（2026-12-10）: ふだんは細い枠と墨の字。墨の面は --primary（その画面でいちばん強い1操作）だけ。
+   以前は灰色の面で、選ぶ物の白い箱・墨の箱と1行に並ぶと、どれが押す物か見分けにくかった。
+   押すと少し縮む（0.97）。指で押したあとに hover が残る端末では、hover の色を出さない。 */
 .st-button {
   display: inline-flex;
   align-items: center;
@@ -611,32 +908,54 @@
   gap: 6px;
   min-height: var(--admin-choice-h);
   padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--st-deep);
+  border: 1px solid var(--st-edge);
+  border-radius: var(--st-radius);
+  background: transparent;
   color: var(--st-ink);
   font: inherit;
   font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s var(--st-ease);
 }
-.st-button:hover:not(:disabled) {
-  background: rgba(var(--admin-ink-rgb), 0.12);
+@media (hover: hover) {
+  .st-button:hover:not(:disabled) {
+    border-color: rgba(var(--admin-ink-rgb), 0.42);
+    background: rgba(var(--admin-ink-rgb), 0.04);
+  }
 }
+.st-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+/* まとめて選ぶ（選んでいる間は「選び終える」）。入っている間は墨の枠と薄い地。 */
 .st-button[aria-pressed="true"] {
-  background: var(--st-ink);
-  color: var(--st-paper);
+  border-color: var(--st-ink);
+  background: rgba(var(--admin-ink-rgb), 0.07);
 }
 .st-button--primary {
+  border-color: var(--st-ink);
   background: var(--st-ink);
   color: var(--st-paper);
 }
-.st-button--primary:hover:not(:disabled) {
-  background: rgba(var(--admin-ink-rgb), 0.82);
-}
 .st-button--danger {
+  border-color: var(--st-danger);
   background: var(--st-danger);
-  color: #fff;
+  color: var(--st-paper);
+}
+@media (hover: hover) {
+  .st-button--primary:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--st-ink) 84%, var(--st-paper));
+    background: color-mix(in srgb, var(--st-ink) 84%, var(--st-paper));
+  }
+  .st-button--danger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--st-danger) 86%, var(--st-ink));
+    background: color-mix(in srgb, var(--st-danger) 86%, var(--st-ink));
+  }
 }
 .st-button:disabled {
   opacity: 0.45;
@@ -657,60 +976,141 @@
   text-underline-offset: 4px;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    color 0.16s ease,
+    text-decoration-color 0.16s ease;
 }
-.st-link:hover {
-  color: var(--st-ink);
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .st-link:hover {
+    color: var(--st-ink);
+    text-decoration-color: currentColor;
+  }
 }
 /* 消す操作は、ふだんは目立たせない（触れたときだけ赤く）。 */
 .st-link--danger {
   color: var(--st-faint);
 }
-.st-link--danger:hover,
+@media (hover: hover) {
+  .st-link--danger:hover {
+    color: var(--st-danger);
+  }
+}
 .st-link--danger:focus-visible {
   color: var(--st-danger);
 }
-/* 選ぶ物（2〜4択）は管理画面で同じ形（2026-11-12）: 高さ 44px（PC 36px）・8px 開け・
-   選んだ物は墨の地に紙の字。以前は灰色の枠の中で選んだ物だけ紙色になり、見分けにくかった。 */
+/* 選ぶ物（2〜4択）: 1本の帯の上を、墨の面が選んだ物へ動く（2026-12-10）。
+   帯は入力欄と同じ白い地と枠。選んだ物は墨の地に紙の字（2026-11-12 の決まり。以前の、灰色の枠の中で
+   選んだ物だけ紙色になる形は見分けにくかった）。以前は選択肢ごとに離れた箱で、道具の1行に枠がいくつも並んでいた。
+   帯の枠は box-shadow で描いて高さに足さない: 押せる高さは共通の --admin-choice-h（PC 36px・スマホ 44px）の
+   まま、隣のボタンと高さが揃う。選択肢は同じ幅（墨の面は i 番目へ 幅×i だけ動く）。
+   墨の面の位置は :has() で決める。:has() の無い古いブラウザでは、選んだ物そのものを墨にする。 */
 .st-seg {
+  --st-seg-n: 2;
+  --st-seg-i: 0;
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin: 0;
+  padding: 0;
   border: 0;
   min-width: 0;
-  display: inline-flex;
-  padding: 0;
-  gap: 8px;
+  border-radius: var(--st-radius);
+  background: var(--admin-field-bg);
+  box-shadow: inset 0 0 0 1px var(--admin-field-border);
+}
+.st-seg::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% / var(--st-seg-n));
+  border-radius: var(--st-radius);
+  background: var(--st-ink);
+  transform: translateX(calc(100% * var(--st-seg-i)));
+  transition: transform 0.22s var(--st-ease);
+}
+.st-seg:has(> :nth-child(3)) {
+  --st-seg-n: 3;
+}
+.st-seg:has(> :nth-child(4)) {
+  --st-seg-n: 4;
+}
+.st-seg:has(> :nth-child(2)[aria-pressed="true"]) {
+  --st-seg-i: 1;
+}
+.st-seg:has(> :nth-child(3)[aria-pressed="true"]) {
+  --st-seg-i: 2;
+}
+.st-seg:has(> :nth-child(4)[aria-pressed="true"]) {
+  --st-seg-i: 3;
+}
+.st-seg:not(:has(> [aria-pressed="true"]))::before {
+  opacity: 0;
 }
 .st-seg__item {
+  position: relative;
+  min-width: 0;
   min-height: var(--admin-choice-h);
   padding: 0 14px;
-  border: 1px solid var(--admin-field-border);
-  border-radius: 8px;
-  background: var(--admin-field-bg);
+  border: 0;
+  border-radius: var(--st-radius);
+  background: transparent;
   color: var(--st-ink);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.22s var(--st-ease);
 }
 .st-seg__item[aria-pressed="true"] {
-  background: var(--st-ink);
-  border-color: var(--st-ink);
   color: var(--st-paper);
-  box-shadow: none;
-  font-weight: 600;
+  cursor: default;
+}
+/* 選んでいない物に触れると、墨の面と同じ形の薄い地が出る。 */
+.st-seg__item::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--st-radius);
+  background: rgba(var(--admin-ink-rgb), 0.07);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+@media (hover: hover) {
+  .st-seg__item[aria-pressed="false"]:hover:not(:disabled)::before {
+    opacity: 1;
+  }
+}
+.st-seg__item:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+@supports not selector(:has(*)) {
+  .st-seg::before {
+    display: none;
+  }
+  .st-seg__item[aria-pressed="true"] {
+    background: var(--st-ink);
+  }
 }
 .st-seg--small .st-seg__item {
-  min-height: var(--admin-choice-h);
-  padding: 0 10px;
-  font-size: var(--admin-text-note);
+  padding: 0 12px;
+  font-size: 13px;
 }
 .st-confirm {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border-radius: 2px;
+  border-radius: var(--st-radius);
   background: color-mix(in srgb, var(--st-danger) 9%, var(--st-paper));
   font-size: 14px;
 }
@@ -742,25 +1142,53 @@
   align-items: center;
   gap: 12px 20px;
 }
+/* シリーズの題（そのまま書き換えられる入力欄）。画面の題として明朝で組む（2026-12-10）。
+   下の細い線で、書き換えられる所だと分かるようにし、触れると濃く、書いている間は墨の 2px にする
+   （窓の枠の輪は出さない。題の上に四角い輪が出て重かった）。線の色は、管理画面の一括の入力欄の決まり
+   （!important）に負けないよう強さを上げて書く。 */
 .st-title-input {
   flex: 1 1 320px;
   min-width: 0;
-  padding: 4px 0;
+  padding: 2px 0 6px;
   border: 0;
   border-bottom: 1px solid transparent;
   background: none;
   color: var(--st-ink);
   font: inherit;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-family: var(--st-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1.25;
 }
-.st-title-input:hover {
-  border-bottom-color: var(--st-line);
+.st-root .st-title-input {
+  border-bottom-color: var(--st-hair) !important;
 }
-.st-title-input:focus {
-  outline: none;
-  border-bottom-color: var(--st-accent);
+.st-root .st-series-head .st-series-head__row .st-title-input {
+  letter-spacing: 0.03em;
+}
+/* 指で触る画面では、管理画面の一括の決まりが入力欄の字を 16px に揃える（iOS が画面を拡大しないように。
+   styles.css、!important・強さ 0,5,1）。シリーズの題もそれに負けて 16px になり、下の見出し「写真」（20px）より
+   小さかった（2026-12-10、390px で実測）。題は 16px より大きいので拡大は起きない。題の大きさに戻す。 */
+@media (pointer: coarse) {
+  .st-root .st-series-head .st-series-head__row .st-title-input.st-title-input.st-title-input {
+    font-size: 34px !important;
+  }
+}
+@media (max-width: 760px) {
+  .st-root .st-series-head .st-series-head__row .st-title-input.st-title-input.st-title-input {
+    font-size: 26px !important;
+  }
+}
+@media (hover: hover) {
+  .st-root .st-title-input:hover {
+    border-bottom-color: var(--st-line) !important;
+  }
+}
+.st-root .st-series-head .st-title-input:focus,
+.st-root .st-series-head .st-title-input:focus-visible {
+  outline: none !important;
+  border-bottom-color: var(--st-ink) !important;
+  box-shadow: 0 1px 0 var(--st-ink) !important;
 }
 .st-series-head__actions {
   display: flex;
@@ -827,11 +1255,11 @@
   margin: 0 4px 0 3px;
   border-right: 1.5px solid var(--st-quiet);
   border-bottom: 1.5px solid var(--st-quiet);
-  transform: rotate(-45deg);
+  transform: translate(0, 0) rotate(-45deg);
+  transition: transform 0.2s var(--st-ease);
 }
 .st-fold[data-open] .st-fold__mark {
-  margin: -4px 5px 0 2px;
-  transform: rotate(45deg);
+  transform: translate(-1px, -2px) rotate(45deg);
 }
 .st-fold__label {
   flex: none;
@@ -864,6 +1292,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 4px 0 6px;
+  animation: st-fade 0.2s var(--st-ease);
 }
 .st-fold__body[hidden] {
   display: none;
@@ -894,19 +1323,23 @@
   align-items: center;
   gap: 14px;
   max-width: min(640px, calc(100vw - 32px));
-  padding: 12px 12px 12px 18px;
-  border-radius: 2px;
+  padding: 10px 8px 10px 18px;
+  border-radius: var(--st-radius);
   background: var(--admin-ink);
   color: var(--admin-paper);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.1),
+    0 14px 36px rgba(0, 0, 0, 0.2);
   font-size: 14px;
+  line-height: 1.6;
+  animation: st-rise 0.2s var(--st-ease);
 }
 .st-toast__text {
   text-wrap: pretty;
 }
 .st-toast[data-tone="error"] {
   background: var(--st-danger, #b3261e);
-  color: #fff;
+  color: var(--st-paper, #fff);
 }
 .st-toast__undo {
   border: 0;
@@ -920,15 +1353,25 @@
   white-space: nowrap;
 }
 .st-toast__close {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--st-radius-in);
   background: none;
   color: inherit;
   opacity: 0.7;
   font-size: 18px;
   cursor: pointer;
+  transition:
+    opacity 0.14s ease,
+    background-color 0.14s ease;
+}
+@media (hover: hover) {
+  .st-toast__close:hover {
+    opacity: 1;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
 }
 .st-progress {
   flex: none;
@@ -961,7 +1404,7 @@
   max-height: 86vh;
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: 4px;
   background: var(--admin-paper);
   color: var(--admin-ink);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
@@ -969,6 +1412,14 @@
 }
 .st-dialog[open] {
   display: flex;
+}
+/* 角と影は、管理画面の一括の窓の決まり（styles.css の .admin-atelier dialog、!important）より強く書く。
+   中の入力欄・ボタン（角 2px）より少し大きい角（4px）。現れ方（濃さと 0.97 からの拡大）はその決まりのまま。 */
+.st-root .st-dialog {
+  border-radius: 4px !important;
+  box-shadow:
+    0 0 0 1px rgba(var(--admin-ink-rgb), 0.06),
+    0 24px 64px rgba(0, 0, 0, 0.2) !important;
 }
 .st-dialog::backdrop {
   background: rgba(0, 0, 0, 0.4);
@@ -999,10 +1450,14 @@
   gap: 10px 18px;
   padding: 18px 22px 12px;
 }
-.st-dialog__head h2 {
+/* 窓の題も明朝（上の「見た目の決まり」）。共通の見出しの決まり（.admin-atelier h2）より強く書く。 */
+.st-root .st-dialog .st-dialog__head h2 {
   margin: 0 auto 0 0;
-  font-size: 19px;
-  font-weight: 600;
+  font-family: var(--st-display);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
 }
 /* 題と閉じるの下に、窓の説明を1行ぶん使って置く。 */
 .st-dialog__head .st-dialog__lead {
@@ -1064,7 +1519,6 @@
   aspect-ratio: 1;
   object-fit: contain;
   background: var(--st-soft);
-  border-radius: 4px;
 }
 
 /* ── 狭い画面 ─────────────────────────────────── */
@@ -1080,7 +1534,9 @@
     bottom: 0;
     z-index: 30;
     width: min(380px, 92vw);
-    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+    box-shadow:
+      -1px 0 0 var(--st-hair),
+      -16px 0 48px rgba(0, 0, 0, 0.14);
   }
 }
 @media (max-width: 760px) {
@@ -1113,9 +1569,27 @@
     flex-direction: row;
     margin: 0;
   }
+  .st-side {
+    box-shadow: inset 0 -1px 0 var(--st-hair);
+  }
   .st-side__item {
     white-space: nowrap;
     width: auto;
+    border-radius: 0;
+  }
+  /* 横に送る帯では、目次の点線は使わない（現在地は下線）。数は名前のすぐ後ろ。 */
+  .st-side__title::after {
+    display: none;
+  }
+  .st-side__count {
+    min-width: 0;
+    text-align: left;
+  }
+  /* 横に送る帯の現在地は、上の入口（写真・シリーズ…）と同じ下線（2026-12-10）。
+     以前は白い箱と左の線で、帯の中に箱が1つだけ浮いていた。 */
+  .st-side__item[aria-current="page"] {
+    background: none;
+    box-shadow: inset 0 -2px 0 var(--st-ink);
   }
   .st-side__label,
   .st-side__hint,
@@ -1126,6 +1600,13 @@
   .st-side__foot {
     margin: 0;
     padding: 0;
+  }
+  /* 開いたときは帯を右端まで送る（SeriesView.tsx）。右端の薄れ（40px）に欄が掛からないように止める。 */
+  .st-side__create {
+    flex: none;
+    width: min(300px, calc(100vw - 64px));
+    margin-top: 0;
+    scroll-margin-inline-end: 40px;
   }
   .st-main {
     flex: 1;
@@ -1139,7 +1620,8 @@
     left: 0;
     width: 100%;
     max-height: 72vh;
-    border-radius: 14px 14px 0 0;
+    border-radius: 6px 6px 0 0;
+    animation-name: st-rise;
   }
   /* まとめて選んでいる最中は、下の1行だけ（写真を続けて押せるように）。 */
   .st-inspector__toggle {
@@ -1162,12 +1644,12 @@
   }
 }
 
-/* シリーズを消す欄（2026-09-30）。ふだんの設定から離して、いちばん下に置く。 */
+/* シリーズを消す欄（2026-09-30）。ふだんの設定から離して、いちばん下に置く。
+   2026-12-10: 赤い枠の箱と赤い題をやめ、細い線の下に置く。赤いのは「消す…」だけ（押すと確かめる）。 */
 .st-danger {
-  margin-top: 48px;
-  padding: 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--st-danger, #a33a2a) 35%, transparent);
-  border-radius: 8px;
+  margin-top: 56px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--st-hair);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1184,12 +1666,18 @@
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--st-danger, #a33a2a);
+  color: var(--st-ink);
 }
 .st-button--danger-outline {
   color: var(--st-danger, #a33a2a);
-  border-color: color-mix(in srgb, var(--st-danger, #a33a2a) 55%, transparent);
+  border-color: color-mix(in srgb, var(--st-danger, #a33a2a) 45%, transparent);
   background: transparent;
+}
+@media (hover: hover) {
+  .st-button--danger-outline:hover:not(:disabled) {
+    border-color: var(--st-danger, #a33a2a);
+    background: color-mix(in srgb, var(--st-danger, #a33a2a) 7%, transparent);
+  }
 }
 
 .st-trash__actions {
@@ -1224,7 +1712,7 @@
    押せる高さ 44px は保ち、横の余白だけ詰めて1行に収める。 */
 @media (max-width: 767px) {
   .st-toolbar__tools { gap: 6px; }
-  .st-toolbar__tools .st-seg.st-seg--small { gap: 3px; padding: 0; }
+  .st-toolbar__tools .st-seg.st-seg--small { gap: 0; padding: 0; }
   .st-toolbar__tools .st-seg.st-seg--small .st-seg__item { min-width: 38px; padding-inline: 0; }
   .st-toolbar__tools .st-button { padding-inline: 10px; white-space: nowrap; }
 }
@@ -1281,10 +1769,59 @@
   .st-inspector[data-collapsed] .st-inspector__toggle {
     min-height: 44px;
     padding: 0 16px;
-    border-radius: 8px;
+    border-radius: var(--st-radius);
     background: var(--st-ink);
     color: var(--st-paper);
     font-weight: 600;
     text-decoration: none;
+  }
+}
+
+/* ── 動き（2026-12-10） ─────────────────────────
+   現れる物は濃さ（st-fade）、下から出る物は 8px 上がりながら（st-rise）。どちらも 0.2 秒。
+   動きを減らす設定では、位置の動き（つまみが滑る・押して縮む・上がる・✓が大きくなる）をやめ、濃さだけにする。 */
+@keyframes st-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* 数が変わったとき、新しい数だけが下から静かに上がってくる（TickText.tsx。フィルムカメラの枚数計のように）。
+   オーナーの「可愛さ」の例「数値の入れ替わり」（docs/specs/admin-renewal-goal.md）。 */
+.st-tick {
+  display: inline-block;
+  animation: st-tick 0.2s var(--st-ease);
+}
+@keyframes st-tick {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes st-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-inspector,
+  .st-toast {
+    animation-name: st-fade;
+  }
+  .st-seg::before {
+    transition: none;
+  }
+  .st-button,
+  .st-button:active:not(:disabled) {
+    transform: none;
+  }
+  .st-tile[data-selected] .st-tile__check::after,
+  .st-tile[data-selected][data-lock]::after,
+  .st-check input[type="checkbox"]:checked::after,
+  .st-tick {
+    animation-name: st-fade;
+  }
+  .st-fold__mark {
+    transition: none;
   }
 }

@@ -1346,9 +1346,12 @@
   color: var(--admin-paper) !important;
 }
 
+/* 写真・シリーズの画面のボタン（.st-ax-btn）は除く。押された状態は studio.css が描く
+   （選んだ写真の枠・選ぶ物のつまみ・「選び終える」）。この決まりの box-shadow（管理画面の中では
+   admin-workbench.css の --admin-selected-shadow: none）が、選んだ写真の枠を消していた（2026-12-10）。 */
 .admin-atelier.admin-atelier.admin-atelier.admin-atelier
   button[aria-pressed="true"]:not(.absolute):not(.admin-state-chip):not(
-    .admin-btn-primary, .admin-segmented__option
+    .admin-btn-primary, .admin-segmented__option, .st-ax-btn
   ) {
   background-color: var(--admin-selected-bg, rgba(var(--admin-ink-rgb), 0.05)) !important;
   border-color: var(--admin-selected-border, transparent) !important;
@@ -1358,9 +1361,11 @@
 }
 
 /* 開閉ボタンは aria-expanded で状態を示す。要素側のクラスは通常ボタンのリセットに
-   上書きされて効かないため、ここで指定する。アコーディオン行は塗らないので除外。 */
+   上書きされて効かないため、ここで指定する。アコーディオン行は塗らないので除外。
+   写真・シリーズの画面のボタン（.st-ax-btn）も除く。開いた状態は studio.css が描く（「言葉と設定」の印が下を向く）。
+   スマホの右の欄の「たたむ」にだけ薄い地が付き、隣の「選ぶのをやめる」と形が違っていた（2026-12-10）。 */
 .admin-atelier.admin-atelier.admin-atelier.admin-atelier
-  button[aria-expanded="true"]:not(.absolute):not(.admin-plain-section-trigger):not(
+  button[aria-expanded="true"]:not(.absolute):not(.admin-plain-section-trigger, .st-ax-btn):not(
     [aria-pressed]
   ) {
   background-color: rgba(var(--admin-ink-rgb), 0.05) !important;

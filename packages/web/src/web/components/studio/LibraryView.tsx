@@ -17,6 +17,7 @@ import {
   type StudioPhoto,
 } from "./studio-data";
 import { adminText as tx } from "../../pages/admin-i18n";
+import { TickText } from "./TickText";
 
 type Filter =
   | { kind: "all" }
@@ -322,7 +323,9 @@ export function LibraryView({
         aria-current={sameFilter(filter, f) ? "page" : undefined}
         onClick={() => setFilter(f)}
       >
-        <span>{label}</span>
+        <span className="st-side__title">
+          <span className="st-side__text">{label}</span>
+        </span>
         <span className="st-side__count">{count}</span>
       </button>
     </li>
@@ -381,7 +384,13 @@ export function LibraryView({
         <div className="st-toolbar">
           <div className="st-toolbar__title">
             <h2>{title}</h2>
-            <span className="st-toolbar__count">{tx(`${visible.length}枚`, `${visible.length}`)}</span>
+            {/* 読み込み中・読み込めなかったときは数を出さない（以前は「0枚」と出ていた。数が届いた瞬間に
+                0 から動くのも、操作への返事ではない）。 */}
+            {!data.loading && !data.failed && (
+              <span className="st-toolbar__count">
+                <TickText text={tx(`${visible.length}枚`, `${visible.length}`)} n={visible.length} />
+              </span>
+            )}
             {filter.kind === "series" && (
               <button type="button" className="st-ax-btn st-link" onClick={() => onOpenSeries(filter.id)}>
                 {tx("シリーズを編集", "Edit series")}

@@ -301,7 +301,7 @@ test.describe("右の欄の並びのボタン（ドラッグの代わり）", ()
     await tiles.nth(4).click();
     const inspector = page.locator(".st-inspector");
     // スマホの一覧は見えている所だけ描くので、全体の枚数は画面の数から取らない。
-    await expect(inspector.locator(".st-order__pos")).toHaveText(/^5番目 \/ \d+枚$/);
+    await expect(inspector.locator(".st-order__pos")).toHaveText(/^サイトで 5番目 \/ \d+枚$/);
     await inspector.locator(".st-order").getByRole("button", { name: "先頭へ", exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]!.url).toBe("/api/admin/photos/reorder");
@@ -320,8 +320,8 @@ test.describe("右の欄の並びのボタン（ドラッグの代わり）", ()
     const inSeries = await tiles.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-photo-id"))));
     await tiles.nth(1).click();
     const inspector = page.locator(".st-inspector");
-    await expect(inspector.locator(".st-section__title", { hasText: "シリーズの中の並び" })).toBeVisible();
-    await expect(inspector.locator(".st-order__pos")).toHaveText(`2番目 / ${inSeries.length}枚`);
+    // 右の欄の項目名は「並び」。どの並びかは添え書きで言う（2026-12-10、奥付のような表にした）。
+    await expect(inspector.locator(".st-order__pos")).toHaveText(`シリーズの中で 2番目 / ${inSeries.length}枚`);
     await inspector.locator(".st-order").getByRole("button", { name: "1つ前へ", exact: true }).click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]!.url).toBe("/api/admin/series/501/photos/reorder");

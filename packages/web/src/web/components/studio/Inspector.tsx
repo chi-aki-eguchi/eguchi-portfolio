@@ -17,6 +17,7 @@ import {
   type StudioPhoto,
 } from "./studio-data";
 import { adminText as tx } from "../../pages/admin-i18n";
+import { TickText } from "./TickText";
 import type { MoveWhere } from "../../lib/work-order";
 
 const FILM = "フィルム";
@@ -89,7 +90,11 @@ export function Inspector({
     <aside className="st-inspector" data-collapsed={collapsed || undefined} aria-label={tx("選んでいる写真", "Selected photos")}>
       <div className="st-inspector__head">
         <p className="st-inspector__count">
-          {opened ? tx("この写真", "This photo") : tx(`${selection.length}枚を選んでいます`, `${selection.length} selected`)}
+          {opened ? (
+            tx("この写真", "This photo")
+          ) : (
+            <TickText text={tx(`${selection.length}枚を選んでいます`, `${selection.length} selected`)} n={selection.length} />
+          )}
         </p>
         {opened && step && (
           <fieldset className="st-step" aria-label={tx("写真を移る", "Move between photos")}>
@@ -176,14 +181,18 @@ function Segmented<T extends string>({
   );
 }
 
+/**
+ * 右の欄の1段。奥付のような表（2026-12-10）: 左に小さな項目名、右に中身。
+ * 添え書き（何番目か・新しく作る）は中身の最後に置く（項目名の列は狭いので）。
+ */
 function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <section className="st-section">
-      <div className="st-section__head">
-        <h3 className="st-section__title">{title}</h3>
-        {aside}
+      <h3 className="st-section__title">{title}</h3>
+      <div className="st-section__body">
+        {children}
+        {aside ? <div className="st-section__aside">{aside}</div> : null}
       </div>
-      {children}
     </section>
   );
 }
@@ -208,12 +217,14 @@ function OrderRow({ order, count }: { order: InspectorOrder; count: number }) {
   };
   return (
     <Section
-      title={order.scope === "series" ? tx("シリーズの中の並び", "Order in the series") : tx("サイトでの並び", "Order on the site")}
+      title={tx("並び", "Order")}
       aside={
         <span className="st-order__pos">
           {count > 1
             ? tx(`${count}枚をまとめて動かします`, `Moves ${count} together`)
-            : tx(`${order.index + 1}番目 / ${order.total}枚`, `${order.index + 1} of ${order.total}`)}
+            : order.scope === "series"
+              ? tx(`シリーズの中で ${order.index + 1}番目 / ${order.total}枚`, `${order.index + 1} of ${order.total} in the series`)
+              : tx(`サイトで ${order.index + 1}番目 / ${order.total}枚`, `${order.index + 1} of ${order.total} on the site`)}
         </span>
       }
     >
@@ -723,7 +734,7 @@ function Single({
         <SeriesContextActions data={data} seriesId={seriesContext} photos={[photo]} onClear={onClear} />
       )}
 
-      <Section title={tx("サイトに出す", "On the site")}>
+      <Section title={tx("掲載", "On the site")}>
         <PublishRow photos={[photo]} />
         <HeroRow data={data} photos={[photo]} />
       </Section>
@@ -870,7 +881,7 @@ function Many({
       {seriesContext != null && (
         <SeriesContextActions data={data} seriesId={seriesContext} photos={photos} onClear={onClear} />
       )}
-      <Section title={tx("サイトに出す", "On the site")}>
+      <Section title={tx("掲載", "On the site")}>
         <PublishRow photos={photos} />
         <HeroRow data={data} photos={photos} />
       </Section>

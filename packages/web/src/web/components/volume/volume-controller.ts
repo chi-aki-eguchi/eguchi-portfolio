@@ -13,6 +13,7 @@
  */
 import { filmLargeUrl, filmThumbUrl, fittedMediumEdge } from "../../../shared/film";
 import { fittedThumbWidth } from "../../../shared/thumb-fit";
+import { NOWRAP_MAX as JA_NOWRAP_MAX, NUMBER as JA_NUMBER, jaPhrases } from "../JaPhrases";
 import {
   isLatinTitle,
   kanjiNumber,
@@ -74,6 +75,27 @@ export function volumeLeadUrl(book: VolumeBook): string | null {
 
 const esc = (value: string) =>
   String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+/**
+ * 日本語の文を、文節の切れ目でだけ折る（2026-12-11）。公開サイトの JaPhrases.tsx と同じ組み方を、文字列の HTML で作る
+ * （BudouX の文節のあいだに <wbr>、包む .ja-phrases が keep-all、短い文節と桁区切りの数字は折らない箱）。
+ * スマホの奥付で「ご相談く／ださい」「撮って／いる。」と語の途中で折れていた。
+ * かなを含む行だけ分ける（奥付の中国語の紹介文に、日本語の区切りを当てない）。改行は行ごとに分けて残す。
+ */
+const KANA = /[\u3040-\u30ff]/;
+function phrased(text: string): string {
+  if (text.includes("\n")) return text.split("\n").map(phrased).join("\n");
+  if (!KANA.test(text)) return esc(text);
+  const phrases = jaPhrases(text);
+  if (phrases.length < 2) return esc(text);
+  const box = (part: string) => `<span class="ja-phrase">${esc(part)}</span>`;
+  const body = phrases
+    .map((phrase, i) => {
+      const inner = phrase.length <= JA_NOWRAP_MAX ? box(phrase) : phrase.split(JA_NUMBER).map((part, j) => (j % 2 ? box(part) : esc(part))).join("");
+      return `${i ? "<wbr>" : ""}${inner}`;
+    })
+    .join("");
+  return `<span class="ja-phrases">${body}</span>`;
+}
 const ratio = (photo: { w: number; h: number }) => (photo.w / photo.h).toFixed(4);
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -514,10 +536,10 @@ export function startVolume(
     const colo = el("section", "vo-sec vo-colophon");
     colo.dataset.info = "1";
     colo.innerHTML = `<h2>${esc(book.name)}${book.nameEn ? `<small>${esc(book.nameEn)}</small>` : ""}</h2>
-${P.lines.length ? `<p>${P.lines.map((line) => `<span class="vo-line">${esc(line)}</span>`).join("")}</p>` : ""}
+${P.lines.length ? `<p>${P.lines.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}
 ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</p>` : ""}
-<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${esc(line)}</span>`).join("")}</p>` : ""}<p><a href="${esc(P.askHref)}">フォームで相談する</a></p></div>
-<p class="vo-note">これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p>`;
+<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}<p><a href="${esc(P.askHref)}">フォームで相談する</a></p></div>
+<p class="vo-note">${phrased("これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。")}<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p>`;
     home.appendChild(colo);
     sections = $$<HTMLElement>(".vo-sec", home);
     marks.innerHTML = sections.map(() => "<li></li>").join("");
@@ -748,7 +770,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     const nextTitle = next ? next.title : filmAll.length ? "Film" : "プロフィール";
     workPg.innerHTML = `<div class="vo-inner"><div class="vo-w-top">${c ? plateHtml(c) : ""}
 <div class="vo-spine"><span class="vo-no">${kanjiNumber(index + 1)}</span><span class="vo-rule"></span><h2 class="vo-ttl${latin}">${esc(chapter.title)}</h2></div>
-<div class="vo-w-head"><h1 class="${latin.trim()}">${esc(chapter.title)}</h1><p>${chapter.meta.map(esc).join("　")}</p>${chapter.text ? `<div class="vo-w-text">${esc(chapter.text)}</div>` : ""}</div></div>
+<div class="vo-w-head"><h1 class="${latin.trim()}">${esc(chapter.title)}</h1><p>${chapter.meta.map(esc).join("　")}</p>${chapter.text ? `<div class="vo-w-text">${phrased(chapter.text)}</div>` : ""}</div></div>
 <div class="vo-rows" aria-busy="true"></div>
 <div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(nextHref)}"><small>次</small><b>${esc(nextTitle)}</b></a></div></div>`;
     const plate = $(".vo-w-top .vo-plate", workPg);

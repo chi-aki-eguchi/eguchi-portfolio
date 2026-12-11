@@ -23,7 +23,7 @@ export { jaPhrases } from "../lib/ja-phrases";
  * 日本語を含まない文（英語のページなど）は、そのまま返す。文節の区切りは
  * `lib/ja-phrases.ts`（PDF 作品集の組版と共用）。
  */
-const NOWRAP_MAX = 12;
+export const NOWRAP_MAX = 12;
 
 /**
  * 長い文節の中の、桁区切りのある数字（¥10,000・3.5・2026.10.12 など）は、折らない箱に入れる
@@ -32,7 +32,7 @@ const NOWRAP_MAX = 12;
  * （文がちょうど1行に入らない幅のとき、text-wrap: pretty が2行の長さをそろえようとして選ぶ）。
  * 続く句読点・閉じ括弧も一緒に入れる（行の頭に「。」だけを落とさない）。
  */
-const NUMBER = /([¥￥$€]?\d+(?:[,.]\d+)+[%％円]?[。、，．）)」』]*)/;
+export const NUMBER = /([¥￥$€]?\d+(?:[,.]\d+)+[%％円]?[。、，．）)」』]*)/;
 
 function keepNumbers(phrase: string): ReactNode {
   const parts = phrase.split(NUMBER);

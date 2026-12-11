@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { api, jsonOrThrow } from "../lib/api";
 import { loadPhotos } from "../lib/early-photos";
 import { sortPhotosBySetting } from "../lib/photo-sort";
 import { fetchSeriesDetail, seriesDetailQueryKey } from "../hooks/useSeriesDetail";
 import { usePageTitle } from "../hooks/usePageTitle";
+import { sendAnalyticsEvent } from "../lib/analytics";
 import { exhibitionEntryPhotos, publicExhibitions } from "../../shared/exhibitions";
 import {
   buildVolumeBook,
@@ -51,6 +52,12 @@ export default function VolumePage({ path, children }: { path: string; children:
     queryKey: ["hero-photos"],
     queryFn: async () => jsonOrThrow(await api["hero-photos"].$get()),
   });
+  // 撮影のご依頼の料金（今までの Contact と同じ鍵）。読めなくても本は開く（料金の段を出さないだけ）。
+  const pricingQ = useQuery({
+    queryKey: ["pricing"],
+    queryFn: async () => jsonOrThrow(await api.pricing.$get()),
+  });
+  const search = useSearch();
 
   // 表紙の写真は、ほかの中身を待たずに読み始める（届いたら本の表紙と同じ住所で使われる）。
   const heroFirst = (heroQ.data?.heroPhotos?.[0] ?? null) as VolumeSourcePhoto | null;
@@ -63,7 +70,12 @@ export default function VolumePage({ path, children }: { path: string; children:
   }, [heroFirst]);
 
   const settled =
-    !!settingsQ.data && !!photosQ.data && !seriesQ.isPending && !worksQ.isPending && !heroQ.isPending;
+    !!settingsQ.data &&
+    !!photosQ.data &&
+    !seriesQ.isPending &&
+    !worksQ.isPending &&
+    !heroQ.isPending &&
+    !pricingQ.isPending;
   const failed =
     (settingsQ.isError && !settingsQ.data) ||
     (photosQ.isError && !photosQ.data) ||
@@ -87,12 +99,13 @@ export default function VolumePage({ path, children }: { path: string; children:
       photos,
       hero: (heroQ.data?.heroPhotos ?? []) as VolumeSourcePhoto[],
       exhibitions,
+      plans: pricingQ.data?.plans ?? [],
     });
-  }, [settled, settingsQ.data, photosQ.data, seriesQ.data, worksQ.data, heroQ.data]);
+  }, [settled, settingsQ.data, photosQ.data, seriesQ.data, worksQ.data, heroQ.data, pricingQ.data]);
 
   // 中身が同じなら、取り寄せ直しても始め直さない（読んでいる場所がそのまま残る）。
   const signature = useMemo(() => (book ? JSON.stringify(book) : ""), [book]);
-  const route = book ? volumeRoute(path, book.chapters) : null;
+  const route = book ? volumeRoute(path, book.chapters, book.ask, search ? `?${search}` : "") : null;
   // 知らない住所へ移ったら本を片付け（今までの形のページが動くように）、戻ったら開き直す。
   const routeKnown = !!route;
   usePageTitle(
@@ -138,6 +151,18 @@ export default function VolumePage({ path, children }: { path: string; children:
         navigate: (to, options) =>
           navigateRef.current(to, { replace: !!options?.replace, state: options?.state ?? null }),
         photosOf,
+        // 相談のフォーム：今までの Contact（web/pages/contact.tsx）と同じく、送り先へそのまま送る。
+        sendInquiry: async (endpoint, body) => {
+          const res = await fetch(endpoint, { method: "POST", headers: { Accept: "application/json" }, body });
+          return res.ok;
+        },
+        track: (name) => {
+          try {
+            sendAnalyticsEvent(name, { language: "ja" });
+          } catch {
+            // 計測が止まっていても、相談は止めない。
+          }
+        },
       },
       pathRef.current,
     );

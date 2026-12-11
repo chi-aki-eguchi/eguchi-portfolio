@@ -13,10 +13,19 @@
  * - 期間（「2024–2025」）はデジタルの写真の撮影日からだけ組む。フィルムの `shotAt` は複写した日
  *   （shared/photo-alt.ts・web/lib/book.ts と同じ判断）。
  * - Film は FILM のページと同じ並び（shared/film.ts の filmFrames）。作品ごと、最後に「そのほか」。
+ * - 撮影のご依頼（`/contact`）は、Film のあと・奥付の前の見開きから開く（2026-12-11 夜、オーナー「全体の構成とかは？」に
+ *   「撮影のご依頼を本の一章にする」と答えた）。作例は Portrait と同じ写真（選んだ写真、無ければ分類が人物の写真）、
+ *   料金・地域・流れ・よくある質問・相談の送り先は、今までの依頼のページ（web/pages/contact.tsx）と同じ設定から読む。
  */
+import { isPortfolioKitSubject } from "./contact-defaults";
+import { usableContactEmail, usableContactEndpoint } from "./contact-settings";
+import { developListPhotos } from "./develop-structure";
 import { filmFrames, isFilmPhoto } from "./film";
 import { orientedDimensions } from "./image-url";
+import { monthlyReviewSubject } from "./monthly-review-inquiry";
 import { photoAltText, type AltTextPhoto } from "./photo-alt";
+import { photographyInquiryFor } from "./photography-inquiry";
+import { isServiceOwnerSite } from "./service-visibility";
 import { VOLUME_CHAPTER_PATH, isVolumePath, tidyVolumePath } from "./volume-path";
 
 export { isVolumePath };
@@ -34,6 +43,8 @@ export type VolumeSourcePhoto = AltTextPhoto & {
   rotationDeg?: number | null;
   seriesId?: number | null;
   seriesIds?: readonly number[] | null;
+  /** 分類（"portrait" など）。撮影のご依頼の作例を Portrait と同じ決まりで選ぶ。 */
+  category?: string | null;
 };
 
 /** 本の中の写真1枚。大きさに合わせた画像の住所は画面で決める（shared/film.ts の filmThumbUrl・filmLargeUrl）。 */
@@ -72,7 +83,7 @@ export type VolumeExhibitionSource = {
   photos: readonly VolumeSourcePhoto[];
 };
 
-export type VolumeChapterKind = "series" | "work" | "exhibition";
+export type VolumeChapterKind = "series" | "work" | "exhibition" | "ask";
 
 export type VolumeChapter = {
   kind: VolumeChapterKind;
@@ -104,6 +115,48 @@ export type VolumeProfile = {
   askHref: string;
 };
 
+/** 料金の案（`/api/pricing` の1件）。 */
+export type VolumePlanSource = {
+  title?: string | null;
+  price?: string | null;
+  description?: string | null;
+  features?: string | null;
+  note?: string | null;
+};
+
+export type VolumePlan = { title: string; price: string; points: string[]; description: string; note: string };
+
+/** 相談のフォーム。送り先が無いサイトでは出さない。 */
+export type VolumeAskForm = {
+  /** 送り先（今までの Contact と同じ Formspree）。 */
+  endpoint: string;
+  /** 送れなかったときの逃げ道のメール。無ければ出さない。 */
+  email: string;
+  /** 参考作品の公開住所を組むときのサイトの住所。 */
+  siteUrl: string;
+  subjects: string[];
+  note: string;
+  english: string;
+  sent: string;
+  error: string;
+};
+
+/** 撮影のご依頼。見開きと頁の頭は作品の章と同じ形（写真・題・添え書き・文）で、作例のあとに料金・相談を続ける。 */
+export type VolumeAsk = VolumeChapter & {
+  kind: "ask";
+  plans: VolumePlan[];
+  areas: string;
+  /** 流れを段に分けたもの。分けられなければ空で、flowText をそのまま出す。 */
+  flow: string[];
+  flowText: string;
+  faq: { q: string; a: string }[];
+  /** 依頼で撮った作品（仕事）の章。 */
+  cases: { title: string; path: string; count: number }[];
+  form: VolumeAskForm | null;
+  /** 東京の撮影プラン（江口秋の版だけ）へのリンクを出すか。 */
+  tokyo: boolean;
+};
+
 export type VolumeBook = {
   name: string;
   nameEn: string;
@@ -112,6 +165,8 @@ export type VolumeBook = {
   film: VolumeFilmSection[];
   filmCount: number;
   profile: VolumeProfile;
+  /** 撮影のご依頼。送り先も依頼の文も無いサイトでは null（`/contact` は今までの形のまま）。 */
+  ask: VolumeAsk | null;
 };
 
 type SettingsLike = Record<string, unknown> | null | undefined;
@@ -225,7 +280,8 @@ function profileOf(settings: SettingsLike): VolumeProfile {
     const href = text(settings, urlKey);
     if (/^https?:\/\//.test(href)) links.push({ label: text(settings, labelKey) || fallback, href });
   }
-  const ask = [text(settings, "homeCtaText"), text(settings, "contactAreas"), text(settings, "contactFlow")].filter(Boolean);
+  // 地域・流れは撮影のご依頼の頁に移した（2026-12-11 夜）。奥付には一行だけ残し、頁へのリンクを置く。
+  const ask = [text(settings, "homeCtaText")].filter(Boolean);
   return {
     lines,
     links,
@@ -233,6 +289,71 @@ function profileOf(settings: SettingsLike): VolumeProfile {
     ask,
     askHref: "/contact",
   };
+}
+
+/**
+ * 流れの文を段に分ける（「ご相談 → 日程と場所のすり合わせ → 撮影 → 1週間でデータ納品、という流れです。」→ 4段）。
+ * 矢印で2段以上に分けられないときは空（文のまま出す）。
+ */
+export function flowSteps(value: string): string[] {
+  const parts = value
+    .split(/\s*(?:→|⇒|➡|->)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return [];
+  const last = parts.length - 1;
+  parts[last] = parts[last]!.replace(/[、,，]?\s*(?:という|の)流れです。?$/, "").replace(/[。.]$/, "").trim();
+  return parts.filter(Boolean);
+}
+
+/** 相談の用件。サイト制作（Portfolio Kit）と月々点検の用件は外し、英語の名前は日本語にする。 */
+const SUBJECT_JA: Record<string, string> = {
+  Shooting: "撮影",
+  撮影依頼: "撮影",
+  "Press / Media": "取材",
+  Collaboration: "コラボレーション",
+  Other: "その他",
+};
+const DEFAULT_SUBJECTS = ["撮影", "取材", "コラボレーション", "その他"];
+export function askSubjects(value: unknown): string[] {
+  const raw = typeof value === "string" && value.trim() ? value.split(",") : DEFAULT_SUBJECTS;
+  const skip = new Set([monthlyReviewSubject("ja"), monthlyReviewSubject("en")]);
+  const out = [
+    ...new Set(
+      raw
+        .map((option) => option.trim())
+        .filter((option) => option && !isPortfolioKitSubject(option) && !skip.has(option))
+        .map((option) => SUBJECT_JA[option] ?? option),
+    ),
+  ];
+  return out.length ? out : DEFAULT_SUBJECTS;
+}
+
+/** 相談のフォームの確かめ（今までの Contact と同じ決まり）。足りない欄ごとの文を返す。 */
+export function inquiryErrors(fields: { get(name: string): unknown }): Partial<Record<"name" | "email" | "message", string>> {
+  const value = (name: string) => String(fields.get(name) ?? "").trim();
+  const errors: Partial<Record<"name" | "email" | "message", string>> = {};
+  if (!value("name")) errors.name = "お名前を入力してください。";
+  const email = value("email");
+  if (!email) errors.email = "メールアドレスを入力してください。";
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "メールアドレスの形式をご確認ください。";
+  if (!value("message")) errors.message = "ご相談の内容を入力してください。";
+  return errors;
+}
+
+function planOf(source: VolumePlanSource): VolumePlan | null {
+  const trim = (value: string | null | undefined) => (value ?? "").trim();
+  const plan = {
+    title: trim(source.title),
+    price: trim(source.price),
+    points: trim(source.features)
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean),
+    description: trim(source.description),
+    note: trim(source.note),
+  };
+  return plan.title || plan.price ? plan : null;
 }
 
 export type VolumeInput = {
@@ -247,6 +368,8 @@ export type VolumeInput = {
   hero: readonly VolumeSourcePhoto[];
   /** 公開中の展示（shared/exhibitions.ts の publicExhibitions と exhibitionEntryPhotos）。 */
   exhibitions: readonly VolumeExhibitionSource[];
+  /** 公開している料金の案（`/api/pricing`）。読めなければ空。 */
+  plans?: readonly VolumePlanSource[];
 };
 
 export function buildVolumeBook(input: VolumeInput): VolumeBook {
@@ -320,6 +443,69 @@ export function buildVolumeBook(input: VolumeInput): VolumeBook {
     film,
     filmCount: frames.length,
     profile: profileOf(input.settings),
+    ask: askOf(input, chapters, shelves, photographerName),
+  };
+}
+
+/** 撮影のご依頼の章。今までの依頼のページ（web/pages/contact.tsx・develop-list.tsx の Portrait）と同じ設定から組む。 */
+function askOf(
+  input: VolumeInput,
+  chapters: readonly VolumeChapter[],
+  shelves: readonly VolumeShelf[],
+  photographerName: string,
+): VolumeAsk | null {
+  const settings = input.settings;
+  const siteUrl = text(settings, "siteUrl");
+  const endpoint = usableContactEndpoint(settings?.formspreeUrl);
+  const lead = text(settings, "homeCtaText");
+  if (!endpoint && !lead) return null;
+  const title = text(settings, "homeCtaTitle") || "撮影のご依頼";
+  // 作例は Portrait のページと同じ写真（管理画面で選んだ写真。無ければ分類が人物の写真）を、管理画面の並びで。
+  const examples = developListPhotos(
+    "portrait",
+    [...input.photos],
+    typeof settings?.developPortraitIds === "string" ? settings.developPortraitIds : null,
+  ).map((photo) =>
+    // 代替文の作品名は、その写真が入っている作品（「撮影のご依頼」という作品は無い）。
+    volumePhoto(photo, { photographerName, seriesName: shelves.find((shelf) => inShelf(photo, shelf.id))?.title ?? null }),
+  );
+  const plans = (input.plans ?? []).map(planOf).filter((plan): plan is VolumePlan => !!plan);
+  const owner = isServiceOwnerSite(siteUrl || undefined, undefined);
+  const inquiry = photographyInquiryFor(siteUrl || undefined);
+  const flowText = text(settings, "contactFlow");
+  return {
+    kind: "ask",
+    slug: "contact",
+    path: "/contact",
+    title,
+    dark: false,
+    cover: examples[0] ?? null,
+    count: examples.length,
+    // 見開きと頁の頭の添え書きは、料金の名前と値段（無ければ依頼の一文）。
+    meta: plans.length ? plans.map((plan) => [plan.title, plan.price].filter(Boolean).join(" ")) : lead ? [lead] : [],
+    text: inquiry?.intro ?? text(settings, "contactIntro"),
+    photos: examples,
+    plans,
+    areas: text(settings, "contactAreas"),
+    flow: flowSteps(flowText),
+    flowText,
+    faq: inquiry ? inquiry.questions.map(({ q, a }) => ({ q, a })) : [],
+    cases: chapters
+      .filter((chapter) => chapter.kind === "work")
+      .map((chapter) => ({ title: chapter.title, path: chapter.path, count: chapter.count })),
+    form: endpoint
+      ? {
+          endpoint,
+          email: usableContactEmail(settings?.contactEmail),
+          siteUrl,
+          subjects: askSubjects(settings?.contactSubjectOptions),
+          note: text(settings, "contactNote"),
+          english: text(settings, "contactEnglishNote"),
+          sent: text(settings, "contactSentMessage") || "送信しました。",
+          error: text(settings, "contactErrorMessage") || "送信できませんでした。もう一度お試しください。",
+        }
+      : null,
+    tokyo: owner,
   };
 }
 
@@ -328,12 +514,29 @@ export type VolumeRoute =
   | { view: "work"; chapter: VolumeChapter }
   | { view: "film" };
 
-/** 住所から、本のどこを開くか。知らない作品なら null（今までの形の「見つかりませんでした」に任せる）。 */
-export function volumeRoute(pathname: string, chapters: readonly VolumeChapter[]): VolumeRoute | null {
+/**
+ * 住所から、本のどこを開くか。知らない作品なら null（今までの形の「見つかりませんでした」に任せる）。
+ * `/contact` は撮影のご依頼の章。章が無いサイトと、月々点検の相談（`?inquiry=monthly-review`）は今までの形に任せる。
+ */
+export function volumeRoute(
+  pathname: string,
+  chapters: readonly VolumeChapter[],
+  ask: VolumeAsk | null = null,
+  search = "",
+): VolumeRoute | null {
   const path = tidyVolumePath(pathname);
   if (path === "/") return { view: "home", anchor: null };
   if (path === "/info") return { view: "home", anchor: "info" };
   if (path === "/film") return { view: "film" };
+  if (path === "/contact") {
+    let monthly = false;
+    try {
+      monthly = new URLSearchParams(search).get("inquiry") === "monthly-review";
+    } catch {
+      monthly = false;
+    }
+    return ask && !monthly ? { view: "work", chapter: ask } : null;
+  }
   const match = path.match(VOLUME_CHAPTER_PATH);
   if (!match) return null;
   let slug: string;

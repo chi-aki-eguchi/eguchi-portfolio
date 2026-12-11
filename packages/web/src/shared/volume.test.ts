@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  askSubjects,
   buildVolumeBook,
   digitalYears,
+  flowSteps,
+  inquiryErrors,
   isLatinTitle,
   isVolumePath,
   kanjiNumber,
@@ -223,10 +226,163 @@ describe("本の中身を組む", () => {
     });
 
     test("新しい形で描く住所は、中身が届く前に決まる", () => {
-      for (const path of ["/", "/info", "/film", "/series/a", "/work/b", "/exhibition/c", "/film/"])
+      for (const path of ["/", "/info", "/film", "/contact", "/contact/", "/series/a", "/work/b", "/exhibition/c", "/film/"])
         expect(isVolumePath(path)).toBe(true);
-      for (const path of ["/contact", "/photo/12", "/series", "/admin", "/tokyo", "/series/a/b"])
+      for (const path of ["/photo/12", "/series", "/admin", "/tokyo", "/en/contact", "/series/a/b"])
         expect(isVolumePath(path)).toBe(false);
     });
+  });
+});
+
+describe("撮影のご依頼", () => {
+  const settings = {
+    siteName: "江口秋",
+    siteUrl: "https://akieguchi.com",
+    homeCtaTitle: "撮影のご依頼",
+    homeCtaText: "ポートレート撮影 60分 ¥10,000。",
+    contactAreas: "東京・福岡を中心に。",
+    contactFlow: "ご相談 → 日程と場所のすり合わせ → 撮影 → 1週間でデータ納品、という流れです。",
+    contactIntro: "お気軽にご連絡ください。",
+    contactNote: "2〜3日以内にお返事しています。",
+    contactEnglishNote: "English inquiries welcome.",
+    contactSubjectOptions: "Shooting,Press / Media,Collaboration,テンプレートについて,Other",
+    contactSentMessage: "お送りいただきありがとうございます。",
+    contactErrorMessage: "",
+    formspreeUrl: "https://formspree.io/f/example",
+    contactEmail: "hello@example.com",
+  };
+  const photos = [
+    photo(10, { seriesIds: [2] }),
+    photo(40, { seriesIds: [6], category: "portrait", width: 2000, height: 3000 }),
+    photo(41, { seriesIds: [6], category: "portrait" }),
+    photo(42, { category: "life" }),
+  ];
+  const series = [shelf(2, "kyoto", 0, { title: "京都" }), shelf(6, "sicf", 2, { title: "SICF" })];
+  const works = [shelf(5, "rintaro", 1, { title: "Rintaro Otsuka", kind: "work", photoCount: 101, coverUrl: "/api/images/10.jpg" })];
+  const plans = [
+    { title: "ポートレート", price: "¥10,000", description: "", features: "撮影60分\nデータ20枚\n\n1週間で納品", note: "学生の方は半額です。" },
+    { title: "", price: "", features: "名前の無い案" },
+  ];
+  const book = buildVolumeBook({ settings, series, works, photos, hero: [], exhibitions: [], plans });
+  const ask = book.ask!;
+
+  test("作例は Portrait と同じ写真（分類が人物の写真）。表紙は最初の1枚、代替文は写真の入っている作品の名前", () => {
+    expect(ask.photos?.map((p) => p.id)).toEqual([40, 41]);
+    expect(ask.cover?.id).toBe(40);
+    expect(ask.count).toBe(2);
+    expect(ask.cover?.alt).toContain("SICF");
+    expect(ask.cover?.alt).not.toContain("撮影のご依頼");
+  });
+
+  test("管理画面で Portrait の写真を選んでいれば、その写真を選んだ順で", () => {
+    const picked = buildVolumeBook({
+      settings: { ...settings, developPortraitIds: "41,10" },
+      series,
+      works,
+      photos,
+      hero: [],
+      exhibitions: [],
+    });
+    expect(picked.ask?.photos?.map((p) => p.id)).toEqual([41, 10]);
+  });
+
+  test("住所は /contact、題は設定の依頼の見出し。添え書きは料金の名前と値段", () => {
+    expect(ask.kind).toBe("ask");
+    expect(ask.path).toBe("/contact");
+    expect(ask.title).toBe("撮影のご依頼");
+    expect(ask.meta).toEqual(["ポートレート ¥10,000"]);
+    expect(ask.plans).toEqual([
+      { title: "ポートレート", price: "¥10,000", points: ["撮影60分", "データ20枚", "1週間で納品"], description: "", note: "学生の方は半額です。" },
+    ]);
+  });
+
+  test("江口秋の版では、頭の文とよくある質問は撮影の相談の案内から。地域と流れは設定から", () => {
+    expect(ask.text).toContain("プロフィール写真");
+    expect(ask.faq).toHaveLength(3);
+    expect(ask.areas).toBe("東京・福岡を中心に。");
+    expect(ask.flow).toEqual(["ご相談", "日程と場所のすり合わせ", "撮影", "1週間でデータ納品"]);
+    expect(ask.tokyo).toBe(true);
+  });
+
+  test("ほかの人のサイトでは、江口秋の案内を出さず、その人の文を使う", () => {
+    const other = buildVolumeBook({
+      settings: { ...settings, siteUrl: "https://someone.example" },
+      series,
+      works,
+      photos,
+      hero: [],
+      exhibitions: [],
+    }).ask!;
+    expect(other.text).toBe("お気軽にご連絡ください。");
+    expect(other.faq).toEqual([]);
+    expect(other.tokyo).toBe(false);
+  });
+
+  test("依頼で撮った作品（仕事）を撮影の実例として並べる", () => {
+    expect(ask.cases).toEqual([{ title: "Rintaro Otsuka", path: "/work/rintaro", count: 101 }]);
+  });
+
+  test("相談のフォーム：送り先は設定のまま、用件は撮影の相談だけを日本語で、送れなかったときの文は空なら控えの文", () => {
+    expect(ask.form).toEqual({
+      endpoint: "https://formspree.io/f/example",
+      email: "hello@example.com",
+      siteUrl: "https://akieguchi.com",
+      subjects: ["撮影", "取材", "コラボレーション", "その他"],
+      note: "2〜3日以内にお返事しています。",
+      english: "English inquiries welcome.",
+      sent: "お送りいただきありがとうございます。",
+      error: "送信できませんでした。もう一度お試しください。",
+    });
+  });
+
+  test("送り先が無ければフォームを出さない。送り先も依頼の文も無ければ章を作らない", () => {
+    const noForm = buildVolumeBook({ settings: { ...settings, formspreeUrl: "" }, series, works, photos, hero: [], exhibitions: [] });
+    expect(noForm.ask?.form).toBeNull();
+    const none = buildVolumeBook({ settings: { siteName: "江口秋" }, series, works, photos, hero: [], exhibitions: [] });
+    expect(none.ask).toBeNull();
+  });
+
+  test("奥付の依頼は一行だけ（地域と流れは依頼の頁へ移した）", () => {
+    expect(book.profile.ask).toEqual(["ポートレート撮影 60分 ¥10,000。"]);
+  });
+
+  test("/contact は撮影のご依頼を開く。章が無いサイトと月々点検の相談は今までの形", () => {
+    const at = volumeRoute("/contact", book.chapters, ask, "?work=rintaro");
+    expect(at?.view === "work" ? at.chapter.path : null).toBe("/contact");
+    expect(volumeRoute("/contact/", book.chapters, ask)?.view).toBe("work");
+    expect(volumeRoute("/contact", book.chapters, null)).toBeNull();
+    expect(volumeRoute("/contact", book.chapters, ask, "?inquiry=monthly-review")).toBeNull();
+  });
+});
+
+describe("撮影のご依頼の部品", () => {
+  test("流れは矢印で段に分け、最後の「という流れです」を外す", () => {
+    expect(flowSteps("ご相談 → 撮影 → 納品、という流れです。")).toEqual(["ご相談", "撮影", "納品"]);
+    expect(flowSteps("ご相談->撮影")).toEqual(["ご相談", "撮影"]);
+    expect(flowSteps("ご相談のあと、撮影します。")).toEqual([]);
+    expect(flowSteps("")).toEqual([]);
+  });
+
+  test("用件は撮影の相談だけ（制作と月々点検を外す）、英語の名前は日本語に", () => {
+    expect(askSubjects("Shooting,Press / Media,Collaboration,テンプレートについて,Other")).toEqual([
+      "撮影",
+      "取材",
+      "コラボレーション",
+      "その他",
+    ]);
+    expect(askSubjects("撮影依頼,Portfolio Kit,月々点検について,撮影")).toEqual(["撮影"]);
+    expect(askSubjects("")).toEqual(["撮影", "取材", "コラボレーション", "その他"]);
+    expect(askSubjects("テンプレートについて")).toEqual(["撮影", "取材", "コラボレーション", "その他"]);
+  });
+
+  test("フォームの確かめは今までの Contact と同じ決まり", () => {
+    const form = (values: Record<string, string>) => ({ get: (name: string) => values[name] ?? null });
+    expect(inquiryErrors(form({ name: "秋", email: "a@b.jp", message: "相談です" }))).toEqual({});
+    expect(inquiryErrors(form({ name: " ", email: "", message: "" }))).toEqual({
+      name: "お名前を入力してください。",
+      email: "メールアドレスを入力してください。",
+      message: "ご相談の内容を入力してください。",
+    });
+    expect(inquiryErrors(form({ name: "秋", email: "a@b", message: "x" })).email).toBe("メールアドレスの形式をご確認ください。");
   });
 });

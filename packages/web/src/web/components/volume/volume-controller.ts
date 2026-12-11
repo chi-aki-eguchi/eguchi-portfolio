@@ -11,13 +11,18 @@
  * - 表紙（ホーム）は開いたまま、作品と Film はその上に重ねる。戻ると見開きの位置へ戻る。
  * - 一枚の画面は履歴を1つ積む（スマホの「戻る」で閉じる）。
  */
+import { buildFailoverMailto } from "../../../shared/contact-failover";
+import { contactReferenceValue, workPublicUrl, workSlugFromSearch } from "../../../shared/contact-reference";
 import { filmLargeUrl, filmThumbUrl, fittedMediumEdge } from "../../../shared/film";
 import { fittedThumbWidth } from "../../../shared/thumb-fit";
 import { NOWRAP_MAX as JA_NOWRAP_MAX, NUMBER as JA_NUMBER, jaPhrases } from "../JaPhrases";
 import {
+  inquiryErrors,
   isLatinTitle,
   kanjiNumber,
   volumeRoute,
+  type VolumeAsk,
+  type VolumeAskForm,
   type VolumeBook,
   type VolumeChapter,
   type VolumePhoto,
@@ -31,6 +36,10 @@ export type VolumeDeps = {
   navigate: VolumeNavigate;
   /** 作品の写真を、作品の中の並びで取り寄せる。 */
   photosOf: (chapter: VolumeChapter) => Promise<VolumePhoto[]>;
+  /** 相談のフォームを送る（今までの Contact と同じ送り先へ）。送れたら true。 */
+  sendInquiry: (endpoint: string, body: FormData) => Promise<boolean>;
+  /** 計測の合図（今までの Contact と同じ名前）。 */
+  track?: (name: "contact_submit_start" | "contact_submit_success") => void;
 };
 
 export type VolumeController = {
@@ -97,6 +106,70 @@ function phrased(text: string): string {
   return `<span class="ja-phrases">${body}</span>`;
 }
 const ratio = (photo: { w: number; h: number }) => (photo.w / photo.h).toFixed(4);
+
+/** 相談のフォーム。欄・確かめ・送り先は今までの Contact（web/pages/contact.tsx）と同じ。言葉は本の言葉（日本語）にする。 */
+function askFormHtml(form: VolumeAskForm): string {
+  const field = (id: string, label: string, control: string, guide = "") =>
+    `<div class="vo-a-f"><label for="vo-a-${id}">${label}</label>${guide}${control}<span class="vo-a-e" id="vo-a-${id}-e"></span></div>`;
+  return `<section class="vo-a-form" id="vo-form" aria-labelledby="vo-form-h"><h2 id="vo-form-h">ご相談</h2>
+${form.note ? `<p class="vo-a-note">${phrased(form.note)}</p>` : ""}${form.english ? `<p class="vo-a-en" lang="en"><a href="/en/contact" data-vo-native>${esc(form.english)}</a></p>` : ""}
+<form class="vo-a-fm" novalidate>
+<div class="vo-a-hp" aria-hidden="true"><label>この欄は空けておいてください<input name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
+<div class="vo-a-ref" hidden><span>参考にする作品</span><b></b><button type="button" class="vo-a-ref-x">外す</button><input type="hidden" name="reference" disabled></div>
+${field("name", "お名前", `<input id="vo-a-name" name="name" autocomplete="name" aria-describedby="vo-a-name-e">`)}
+${field("email", "メールアドレス", `<input id="vo-a-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="vo-a-email-e">`)}
+<fieldset class="vo-a-f vo-a-sub"><legend>ご用件</legend><div>${form.subjects
+    .map((subject, i) => `<label><input type="radio" name="subject" value="${esc(subject)}"${i ? "" : " checked"}><span>${esc(subject)}</span></label>`)
+    .join("")}</div></fieldset>
+${field(
+    "message",
+    "ご相談の内容",
+    `<textarea id="vo-a-message" name="message" rows="7" aria-describedby="vo-a-message-g vo-a-message-e"></textarea>`,
+    `<span class="vo-a-g" id="vo-a-message-g">${phrased("用途・希望の時期・場所・参考にしたい作品。決まっていないことは「未定」で大丈夫です。")}</span>`,
+  )}
+<div class="vo-a-send"><button type="submit">送る</button></div>
+<div class="vo-a-status" role="status" aria-live="polite"></div>
+</form>
+<div class="vo-a-done" tabindex="-1" hidden><p>${phrased(form.sent)}</p><button type="button" class="vo-a-again">もう一通送る</button></div></section>`;
+}
+
+/** 撮影のご依頼の頁の、作例のあとに続く所（撮影の実例・料金・地域・流れ・よくある質問・相談・旅行の方へ）。 */
+function askSectionsHtml(ask: VolumeAsk): string {
+  const cases = ask.cases.length
+    ? `<p class="vo-a-cases"><span>撮影の実例</span>${ask.cases
+        .map((c) => `<a href="${esc(c.path)}"${isLatinTitle(c.title) ? ' class="is-latin"' : ""}>${esc(c.title)}<small>${c.count}枚</small></a>`)
+        .join("")}</p>`
+    : "";
+  const plans = ask.plans
+    .map(
+      (plan) =>
+        `<div class="vo-a-plan"><p class="vo-a-pt"><b>${esc(plan.title)}</b><span>${esc(plan.price)}</span></p>${
+          plan.points.length ? `<p class="vo-a-pp">${plan.points.map((point) => `<span>${esc(point)}</span>`).join("")}</p>` : ""
+        }${plan.description ? `<p>${phrased(plan.description)}</p>` : ""}${plan.note ? `<p class="vo-a-pn">${phrased(plan.note)}</p>` : ""}</div>`,
+    )
+    .join("");
+  const flow = ask.flow.length
+    ? `<ol class="vo-a-flow">${ask.flow.map((step, i) => `<li><span>${kanjiNumber(i + 1)}</span>${phrased(step)}</li>`).join("")}</ol>`
+    : ask.flowText
+      ? `<p>${phrased(ask.flowText)}</p>`
+      : "";
+  const facts = (
+    [
+      ["料金", plans],
+      ["地域", ask.areas ? `<p>${phrased(ask.areas)}</p>` : ""],
+      ["流れ", flow],
+    ] as const
+  ).filter(([, body]) => body);
+  const faq = ask.faq.length
+    ? `<section class="vo-a-faq" aria-labelledby="vo-a-faq-h"><h2 id="vo-a-faq-h">よくある質問</h2>${ask.faq
+        .map((item) => `<details><summary>${phrased(item.q)}</summary><p>${phrased(item.a)}</p></details>`)
+        .join("")}</section>`
+    : "";
+  const tokyo = ask.tokyo
+    ? `<div class="vo-a-tokyo"><p>${phrased("旅行で東京に来る方へ")}</p><p><a href="/tokyo" data-vo-native lang="zh-Hant">東京旅拍</a><a href="/tokyo/en" data-vo-native lang="en">Portrait sessions in Tokyo</a><a href="/tokyo/ja" data-vo-native>東京での撮影</a></p></div>`
+    : "";
+  return `<div class="vo-a">${cases}${facts.length ? `<dl class="vo-a-facts">${facts.map(([term, body]) => `<div><dt>${term}</dt><dd>${body}</dd></div>`).join("")}</dl>` : ""}${faq}${ask.form ? askFormHtml(ask.form) : ""}${tokyo}</div>`;
+}
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -532,13 +605,29 @@ export function startVolume(
 <p class="vo-meta"><span>ベタ焼き</span><span>${filmAll.length}コマ</span><a class="vo-go" href="/film" tabindex="-1" aria-hidden="true">見る</a></p>`;
       home.appendChild(fs);
     }
+    // 撮影のご依頼：Film のあと・奥付の前の見開き。作品の章と同じ形で、番号は付けない（作品ではないので目次の数に入れない）。
+    const ask = book.ask;
+    if (ask) {
+      const before = book.chapters.length + (filmAll.length ? 1 : 0);
+      const s = el("section", `vo-sec vo-spread vo-ask-sp${before % 2 ? " is-alt" : ""}`);
+      s.dataset.path = ask.path;
+      s.innerHTML = `${ask.cover ? `<a class="vo-fig" href="${esc(ask.path)}" style="--r:${ratio(ask.cover)}" aria-label="${esc(ask.title)}を見る">${plateHtml(ask.cover)}</a>` : ""}
+<div class="vo-spine"><span class="vo-rule"></span><h2 class="vo-ttl">${esc(ask.title)}</h2></div>
+<p class="vo-meta">${ask.meta.map((m) => `<span>${esc(m)}</span>`).join("")}<a class="vo-go" href="${esc(ask.path)}" tabindex="-1" aria-hidden="true">見る</a></p>`;
+      registerPlate($(".vo-plate", s), ask.cover);
+      home.appendChild(s);
+    }
     const P = book.profile;
     const colo = el("section", "vo-sec vo-colophon");
     colo.dataset.info = "1";
     colo.innerHTML = `<h2>${esc(book.name)}${book.nameEn ? `<small>${esc(book.nameEn)}</small>` : ""}</h2>
 ${P.lines.length ? `<p>${P.lines.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}
 ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</p>` : ""}
-<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}<p><a href="${esc(P.askHref)}">フォームで相談する</a></p></div>
+<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}${
+      ask
+        ? `<p class="vo-ask-go"><a href="${esc(ask.path)}">作例と料金を見る</a>${ask.form ? `<a href="${esc(ask.path)}#form">フォームで相談する</a>` : ""}</p>`
+        : `<p><a href="${esc(P.askHref)}">フォームで相談する</a></p>`
+    }</div>
 <p class="vo-note">${phrased("これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。")}<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p>`;
     home.appendChild(colo);
     sections = $$<HTMLElement>(".vo-sec", home);
@@ -658,7 +747,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
           `<li style="--n:${n}"><a href="${esc(r.href)}" data-peek="${n}"><span class="vo-no">${r.no}</span><span class="vo-tt${isLatinTitle(r.title) ? " is-latin" : ""}">${esc(r.title)}</span><span class="vo-dots"></span><span class="vo-ct">${r.count}</span></a></li>`,
       )
       .join("")}</ol></div>
-<div class="vo-more"><a href="/">表紙</a><a href="/info">プロフィール</a><a href="/info">撮影のご依頼</a></div>`;
+<div class="vo-more"><a href="/">表紙</a><a href="/info">プロフィール</a>${book.ask ? `<a href="${esc(book.ask.path)}">${esc(book.ask.title)}</a>` : `<a href="/info">撮影のご依頼</a>`}</div>`;
     listen($(".vo-close", toc), "click", leaveToc);
     const peek = $(".vo-peek", toc);
     const shownPeek = new Map<number, HTMLImageElement>();
@@ -761,18 +850,36 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
 
   let workList: VolumePhoto[] = [];
   let workTiles: IntersectionObserver | null = null;
+  /** 本の順で次に読む所（章 → Film → 撮影のご依頼 → 奥付）。 */
+  function nextAfter(chapter: VolumeChapter | "film"): { href: string; title: string } {
+    const ask = book.ask;
+    if (chapter !== "film" && chapter.kind === "ask") return { href: "/info", title: "プロフィール" };
+    if (chapter !== "film") {
+      const next = book.chapters[book.chapters.indexOf(chapter) + 1];
+      if (next) return { href: next.path, title: next.title };
+      if (filmAll.length) return { href: "/film", title: "Film" };
+    }
+    return ask ? { href: ask.path, title: ask.title } : { href: "/info", title: "プロフィール" };
+  }
   function buildWork(chapter: VolumeChapter) {
     const index = book.chapters.indexOf(chapter);
-    const next = book.chapters[index + 1];
+    const isAsk = chapter.kind === "ask";
     const c = chapter.cover;
     const latin = isLatinTitle(chapter.title) ? " is-latin" : "";
-    const nextHref = next ? next.path : filmAll.length ? "/film" : "/info";
-    const nextTitle = next ? next.title : filmAll.length ? "Film" : "プロフィール";
+    const next = nextAfter(chapter);
+    // 依頼で撮った作品（仕事）の頁から、その作品を添えて相談できる（今までの作品ページの「この作品について相談する」と同じ）。
+    const askThis =
+      chapter.kind === "work" && book.ask?.form
+        ? `<p class="vo-w-ask"><a href="${esc(book.ask.path)}?work=${encodeURIComponent(chapter.slug)}">この作品を添えて相談する</a></p>`
+        : "";
+    // 撮影のご依頼の頁は長いので、頭から相談のフォームへ一押しで行ける。
+    const toForm = isAsk && book.ask?.form ? `<p class="vo-w-ask"><a href="#vo-form" data-vo-jump>相談のフォームへ</a></p>` : "";
     workPg.innerHTML = `<div class="vo-inner"><div class="vo-w-top">${c ? plateHtml(c) : ""}
-<div class="vo-spine"><span class="vo-no">${kanjiNumber(index + 1)}</span><span class="vo-rule"></span><h2 class="vo-ttl${latin}">${esc(chapter.title)}</h2></div>
-<div class="vo-w-head"><h1 class="${latin.trim()}">${esc(chapter.title)}</h1><p>${chapter.meta.map(esc).join("　")}</p>${chapter.text ? `<div class="vo-w-text">${phrased(chapter.text)}</div>` : ""}</div></div>
-<div class="vo-rows" aria-busy="true"></div>
-<div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(nextHref)}"><small>次</small><b>${esc(nextTitle)}</b></a></div></div>`;
+<div class="vo-spine">${index >= 0 ? `<span class="vo-no">${kanjiNumber(index + 1)}</span>` : ""}<span class="vo-rule"></span><h2 class="vo-ttl${latin}">${esc(chapter.title)}</h2></div>
+<div class="vo-w-head"><h1 class="${latin.trim()}">${esc(chapter.title)}</h1><p>${chapter.meta.map(esc).join("　")}</p>${chapter.text ? `<div class="vo-w-text">${phrased(chapter.text)}</div>` : ""}${askThis}${toForm}</div></div>
+${isAsk && chapter.count > 0 ? `<h2 class="vo-a-ex">作例<small>${chapter.count}枚</small></h2>` : ""}<div class="vo-rows" aria-busy="true"></div>
+${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
+<div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(next.href)}"><small>次</small><b>${esc(next.title)}</b></a></div></div>`;
     const plate = $(".vo-w-top .vo-plate", workPg);
     registerPlate(plate, c);
     return plate;
@@ -851,7 +958,100 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
       await frame();
       if (plate) void develop(plate, 1300, chapter.dark);
     }
-    if (shown === key && !destroyed) workPg.focus({ preventScroll: true });
+    if (shown !== key || destroyed) return;
+    if (chapter.kind === "ask") {
+      applyReference();
+      // 奥付の「フォームで相談する」（/contact#form）から来たときは、相談のフォームから見せる。
+      if (window.location.hash === "#form") {
+        jumpToForm(false);
+        return;
+      }
+    }
+    workPg.focus({ preventScroll: true });
+  }
+
+  /* ── 撮影のご依頼：相談のフォーム（欄・確かめ・送り先・計測は今までの Contact と同じ） ── */
+  /** 作品の頁の「この作品を添えて相談する」（/contact?work=…）から来たら、その作品を参考作品として添える。 */
+  function applyReference() {
+    const form = book.ask?.form;
+    const box = $(".vo-a-ref", workPg);
+    if (!form || !box) return;
+    const slug = workSlugFromSearch(window.location.search);
+    const work = slug ? book.chapters.find((chapter) => chapter.kind === "work" && chapter.slug === slug) : undefined;
+    const input = $<HTMLInputElement>('input[name="reference"]', box);
+    box.hidden = !work;
+    input.disabled = !work;
+    if (!work) return;
+    $("b", box).textContent = work.title;
+    input.value = contactReferenceValue(work.title, workPublicUrl(form.siteUrl || undefined, window.location.origin, work.slug));
+  }
+  /** 相談のフォームへ送る。読み上げとキーボードの注目は、フォームの見出しへ。 */
+  function jumpToForm(smooth: boolean) {
+    const section = $("#vo-form", workPg);
+    if (!section) return;
+    const top = section.getBoundingClientRect().top - workPg.getBoundingClientRect().top + workPg.scrollTop - 12;
+    workPg.scrollTo({ top, behavior: smooth && !reduce ? "smooth" : "auto" });
+    const heading = $("#vo-form-h", workPg);
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  let sendingAsk = false;
+  async function sendAsk(formEl: HTMLFormElement, form: VolumeAskForm) {
+    if (sendingAsk) return;
+    const fields = new FormData(formEl);
+    const status = $(".vo-a-status", formEl);
+    const done = () => {
+      formEl.hidden = true;
+      const box = $(".vo-a-done", workPg);
+      box.hidden = false;
+      box.focus({ preventScroll: true });
+    };
+    // 人には見えない欄が埋まっていたら機械の送信。送ったふりをして、何も送らない（今までの Contact と同じ）。
+    if (String(fields.get("_gotcha") ?? "").trim()) {
+      done();
+      return;
+    }
+    const errors = inquiryErrors(fields);
+    let first: HTMLElement | null = null;
+    for (const key of ["name", "email", "message"] as const) {
+      const input = $<HTMLInputElement | HTMLTextAreaElement>(`[name="${key}"]`, formEl);
+      const message = errors[key] ?? "";
+      input.setAttribute("aria-invalid", String(!!message));
+      $(`#vo-a-${key}-e`, formEl).textContent = message;
+      if (message && !first) first = input;
+    }
+    if (first) {
+      first.focus();
+      return;
+    }
+    sendingAsk = true;
+    const button = $<HTMLButtonElement>(".vo-a-send button", formEl);
+    button.setAttribute("aria-disabled", "true");
+    button.textContent = "送っています";
+    status.innerHTML = "";
+    deps.track?.("contact_submit_start");
+    let ok = false;
+    try {
+      ok = await deps.sendInquiry(form.endpoint, fields);
+    } catch {
+      ok = false;
+    }
+    sendingAsk = false;
+    button.removeAttribute("aria-disabled");
+    button.textContent = "送る";
+    if (destroyed) return;
+    if (ok) {
+      deps.track?.("contact_submit_success");
+      formEl.reset();
+      applyReference();
+      done();
+      return;
+    }
+    // 送れなかったら、書いた文を持ったままメールで送れる逃げ道を出す（今までの Contact と同じ）。
+    const mailto = buildFailoverMailto(form.email, fields);
+    status.innerHTML = `<p>${phrased(form.error)}</p>${
+      mailto ? `<p>${phrased("うまく送れないときは、メールでも受け付けています。")}<a href="${esc(mailto)}" data-vo-native>メールで送る</a></p>` : ""
+    }`;
   }
 
   /* 表紙へ戻るときは、作品の一枚が見開きの場所へ戻る */
@@ -1203,7 +1403,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
   function buildFilm() {
     // 「大きさ」「地の色」では押すと何が起きるか分からないので、起きることをそのまま書く（2026-12-11）。
     filmPg.innerHTML = `<div class="vo-f-head"><div><h1>Film</h1><p>ベタ焼き　${filmAll.length}コマ</p></div><div class="vo-f-tools"><button type="button" class="vo-f-smaller">小さく</button><button type="button" class="vo-f-larger">大きく</button><button type="button" class="vo-f-ground">${groundLabel(filmDark)}</button></div></div>
-<div class="vo-rolls"></div><div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="/info"><small>次</small><b>プロフィール</b></a></div>`;
+<div class="vo-rolls"></div><div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(nextAfter("film").href)}"><small>次</small><b>${esc(nextAfter("film").title)}</b></a></div>`;
     layoutFilm();
     const sizeButtons = () => {
       $(".vo-f-smaller", filmPg).setAttribute("aria-disabled", String(filmSize === 0));
@@ -1254,7 +1454,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     if (V.open) void closeViewer();
     if (window.location.hash === "#mokuji") void openToc();
     else void closeToc();
-    const r = volumeRoute(path, book.chapters);
+    const r = volumeRoute(path, book.chapters, book.ask, window.location.search);
     if (!r) return;
     if (r.view === "film") {
       if (shown !== "film") void openFilm();
@@ -1299,6 +1499,12 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
       }
     }
     if (!a) return;
+    if (a.hasAttribute("data-vo-jump")) {
+      // 頁の中の移動（撮影のご依頼の頭から相談のフォームへ）。住所と履歴は変えない（「戻る」が一つ前の頁へ戻るように）。
+      e.preventDefault();
+      jumpToForm(true);
+      return;
+    }
     const href = a.getAttribute("href") ?? "";
     if (!href.startsWith("/") || href.startsWith("//") || a.target === "_blank" || a.hasAttribute("data-vo-native")) return;
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1374,7 +1580,25 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
   // 作品のページの写真を押したとき
   listen(workPg, "click", (event) => {
     if (!curWork) return;
-    const t = (event.target as Element).closest(".vo-t") as HTMLElement | null;
+    const target = event.target as Element;
+    if (target.closest(".vo-a-again")) {
+      // 送ったあとの「もう一通送る」：空のフォームに戻し、名前の欄から書ける。
+      const formEl = $<HTMLFormElement>(".vo-a-fm", workPg);
+      $(".vo-a-done", workPg).hidden = true;
+      $(".vo-a-status", formEl).innerHTML = "";
+      formEl.hidden = false;
+      $<HTMLInputElement>('[name="name"]', formEl).focus();
+      return;
+    }
+    if (target.closest(".vo-a-ref-x")) {
+      // 添えた参考作品を外す（今までの Contact と同じ）。
+      const box = $(".vo-a-ref", workPg);
+      box.hidden = true;
+      $<HTMLInputElement>('input[name="reference"]', box).disabled = true;
+      $<HTMLInputElement>('[name="message"]', workPg).focus();
+      return;
+    }
+    const t = target.closest(".vo-t") as HTMLElement | null;
     if (t && t.firstChild) {
       void openViewer(workList, Number(t.dataset.i), t.firstChild as HTMLImageElement, curWork.title, workTileOf);
       return;
@@ -1382,6 +1606,24 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     const plate = (event.target as Element).closest(".vo-w-top .vo-plate") as HTMLElement | null;
     if (plate?.classList.contains("is-done") && workList.length)
       void openViewer(workList, 0, $<HTMLImageElement>("img", plate), curWork.title, workTileOf);
+  });
+  listen(workPg, "submit", (event) => {
+    const formEl = (event.target as Element).closest?.("form.vo-a-fm") as HTMLFormElement | null;
+    const form = book.ask?.form;
+    if (!formEl || !form) return;
+    event.preventDefault();
+    void sendAsk(formEl, form);
+  });
+  // 書き直したら、その欄の「入力してください」を消す（直したのに赤いまま、にしない）。
+  listen(workPg, "input", (event) => {
+    const input = event.target as HTMLElement;
+    if (input.getAttribute?.("aria-invalid") !== "true") return;
+    input.setAttribute("aria-invalid", "false");
+    const name = input.getAttribute("name");
+    if (name) {
+      const message = $(`#vo-a-${name}-e`, workPg);
+      if (message) message.textContent = "";
+    }
   });
   let wasMobile = isMobile();
   let resizeTimer = 0;
@@ -1411,7 +1653,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
   buildToc();
   root.dataset.view = "home";
   ground();
-  const start = volumeRoute(initialPath, book.chapters);
+  const start = volumeRoute(initialPath, book.chapters, book.ask, window.location.search);
   const deep = !!start && !(start.view === "home" && start.anchor === null);
   if (window.location.hash === "#mokuji") void openToc();
   // 先読みは表紙の写真が出てから（表紙の写真と回線を取り合わない）。

@@ -219,6 +219,94 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
   .vo-row.is-full .vo-t { flex: 0 0 auto; height: 82svh; max-width: 100%; }
 }
 
+/* 撮影のご依頼（2026-12-11 夜）。作品の頁と同じ組み方で、作例のあとに料金・流れ・よくある質問・相談を続ける。
+   箱は使わず、細い線と明朝で組む。入力欄の字は 16px（iPhone で画面が拡大されないように）。 */
+.vo { --warn: #98402f; --hair: color-mix(in srgb, var(--vo-fg) 18%, transparent); --under: color-mix(in srgb, var(--vo-fg) 40%, transparent); }
+.vo-w-head .vo-w-ask { margin-top: 1.4rem; font-size: .8rem; letter-spacing: .16em; color: var(--vo-fg); }
+.vo-w-ask a { display: inline-flex; align-items: center; gap: .7em; padding: .5rem 0 .25rem; border-bottom: 1px solid var(--under); }
+.vo-w-ask a::after { content: ""; flex: none; width: .36rem; height: .36rem; border-right: 1px solid currentColor; border-top: 1px solid currentColor; transform: rotate(45deg); }
+.vo-w-ask a[data-vo-jump]::after { transform: translateY(-.14rem) rotate(135deg); }
+.vo-a-ex { margin: 0 0 1.1rem; padding: 0 var(--inset); font-size: .72rem; font-weight: 500; letter-spacing: .5em; color: var(--vo-sub); }
+.vo-a-ex small { margin-left: 1.1em; font-size: inherit; letter-spacing: .14em; }
+.vo-a { display: grid; gap: 3.6rem; padding: 4.6rem var(--inset) 0; }
+.vo-a-cases > span, .vo-a-facts dt, .vo-a-faq h2, .vo-a-tokyo > p:first-child { margin: 0; font-size: .72rem; font-weight: 500; letter-spacing: .5em; color: var(--vo-sub); }
+.vo-a p { margin: 0; }
+.vo-a-cases { display: flex; flex-wrap: wrap; align-items: baseline; gap: .7rem 1.6rem; }
+.vo-a-cases > span { flex-basis: 100%; }
+.vo-a-cases a { font-size: 1.05rem; letter-spacing: .1em; padding-bottom: 1px; border-bottom: 1px solid var(--under); }
+.vo-a-cases a.is-latin { font-family: var(--latin); font-size: 1.25rem; letter-spacing: .04em; }
+.vo-a-cases small { margin-left: .9em; font-family: var(--mincho); font-size: .7rem; letter-spacing: .14em; color: var(--vo-sub); }
+.vo-a-facts { margin: 0; border-bottom: 1px solid var(--hair); }
+.vo-a-facts > div { display: grid; gap: .75rem; padding: 1.4rem 0 1.55rem; border-top: 1px solid var(--hair); }
+.vo-a-facts dd { margin: 0; line-height: 2; letter-spacing: .1em; }
+.vo-a-facts dd p { max-width: 30em; text-wrap: pretty; }
+.vo-a-plan + .vo-a-plan { margin-top: 1.5rem; }
+.vo-a .vo-a-pt { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem 1.1rem; }
+.vo-a-pt b { font-weight: 500; font-size: 1rem; letter-spacing: .2em; }
+.vo-a-pt span { font-family: var(--latin); font-size: 1.55rem; letter-spacing: .04em; line-height: 1.4; }
+.vo-a .vo-a-pp { margin-top: .35rem; display: flex; flex-wrap: wrap; }
+.vo-a-pp span + span::before { content: ""; display: inline-block; width: 1px; height: .8em; margin: 0 .9em; background: currentColor; opacity: .3; vertical-align: -.06em; }
+.vo-a .vo-a-pn { margin-top: .45rem; font-size: .74rem; color: var(--vo-sub); }
+.vo-a-flow { margin: 0; padding: 0; list-style: none; display: grid; gap: .5rem; }
+.vo-a-flow li { display: grid; grid-template-columns: 2.4em 1fr; align-items: baseline; }
+.vo-a-flow li > span { font-size: .72rem; color: var(--vo-sub); }
+.vo-a-faq h2 { margin-bottom: 1rem; }
+.vo-a-faq details { border-top: 1px solid var(--hair); }
+.vo-a-faq details:last-child { border-bottom: 1px solid var(--hair); }
+.vo-a-faq summary { list-style: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.2rem; padding: 1.05rem 0; cursor: pointer; line-height: 1.9; letter-spacing: .1em; }
+.vo-a-faq summary::-webkit-details-marker { display: none; }
+.vo-a-faq summary::after { content: ""; width: .4rem; height: .4rem; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateY(-.15rem) rotate(45deg); opacity: .7; }
+.vo-a-faq details[open] summary::after { transform: translateY(.12rem) rotate(225deg); }
+.vo-a-faq details p { margin: -.2rem 0 1.4rem; max-width: 30em; line-height: 2; letter-spacing: .1em; color: color-mix(in srgb, var(--vo-fg) 80%, transparent); text-wrap: pretty; }
+.vo summary:focus-visible, .vo-a-form h2:focus, .vo-a-done:focus { outline: none; }
+.vo[data-kbd] summary:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
+.vo-a-form { display: grid; gap: 1.1rem; }
+.vo-a-form h2 { margin: 0; font-size: 1.3rem; font-weight: 500; letter-spacing: .42em; }
+.vo-a .vo-a-note { max-width: 30em; line-height: 2; letter-spacing: .1em; color: color-mix(in srgb, var(--vo-fg) 80%, transparent); text-wrap: pretty; }
+.vo-a-en { font-family: var(--latin); font-size: .95rem; letter-spacing: .05em; }
+.vo-a-en a, .vo-a-tokyo a, .vo-a-status a { padding-bottom: 1px; border-bottom: 1px solid var(--under); }
+.vo-a-fm { display: grid; gap: 1.9rem; margin-top: 1.4rem; }
+.vo-a-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.vo-a-f { display: grid; gap: .3rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.vo-a-f > label, .vo-a-sub legend { padding: 0; font-size: .74rem; letter-spacing: .3em; color: var(--vo-sub); }
+.vo-a-f input, .vo-a-f textarea { width: 100%; margin: 0; font: inherit; font-size: 16px; letter-spacing: .05em; color: var(--vo-fg); background: transparent; border: 0; border-bottom: 1px solid var(--under); border-radius: 0; padding: .55rem 0 .5rem; -webkit-appearance: none; appearance: none; outline: none; transition: border-color .3s var(--ease); }
+.vo-a-f textarea { display: block; min-height: 11rem; padding: .8rem .9rem; line-height: 1.9; resize: vertical; background: color-mix(in srgb, var(--vo-fg) 4%, transparent); }
+.vo-a-f input:focus, .vo-a-f textarea:focus { border-bottom-color: var(--vo-fg); }
+.vo-a-f [aria-invalid="true"] { border-bottom-color: var(--warn); }
+.vo-a-g { margin-bottom: .2rem; font-size: .72rem; line-height: 1.9; letter-spacing: .08em; color: var(--vo-sub); }
+.vo-a-e { font-size: .74rem; line-height: 1.8; letter-spacing: .08em; color: var(--warn); }
+.vo-a-e:empty { display: none; }
+.vo-a-sub > div { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+.vo-a-sub legend { margin-bottom: .1rem; }
+.vo-a-sub label { position: relative; display: inline-flex; padding: .55rem 0; cursor: pointer; }
+.vo-a-sub input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.vo-a-sub span { padding-bottom: 2px; font-size: .9rem; letter-spacing: .14em; color: var(--vo-sub); border-bottom: 1px solid transparent; transition: color .3s var(--ease), border-color .3s var(--ease); }
+.vo-a-sub input:checked + span { color: var(--vo-fg); border-bottom-color: currentColor; }
+.vo[data-kbd] .vo-a-sub input:focus-visible + span { outline: 1px solid currentColor; outline-offset: 4px; }
+.vo-a-ref { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; padding: .9rem 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.vo-a-ref span { font-size: .74rem; letter-spacing: .3em; color: var(--vo-sub); }
+.vo-a-ref b { font-weight: 500; font-size: 1rem; letter-spacing: .08em; }
+.vo-a-ref button { margin-left: auto; padding: .4rem 0 1px; font-size: .74rem; letter-spacing: .2em; border-bottom: 1px solid var(--under); }
+.vo-a-send button { display: inline-flex; align-items: center; justify-content: space-between; gap: 2.6rem; min-width: 10.5rem; padding: .75rem 0 .55rem; font-size: 1.15rem; letter-spacing: .5em; border-bottom: 1px solid currentColor; }
+.vo-a-send button::after { content: ""; flex: none; width: .45rem; height: .45rem; border-right: 1px solid currentColor; border-top: 1px solid currentColor; transform: rotate(45deg); }
+.vo-a-send button[aria-disabled="true"] { opacity: .45; cursor: progress; }
+.vo-a-status:empty { display: none; }
+.vo-a-status { display: grid; gap: .4rem; line-height: 2; letter-spacing: .08em; }
+.vo-a-status p:first-child { color: var(--warn); }
+.vo-a-status a { margin-left: .7em; }
+.vo-a-done { display: grid; gap: 1.1rem; margin-top: 1.4rem; padding: 1.5rem 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.vo-a-done p { font-size: 1rem; line-height: 2; letter-spacing: .12em; text-wrap: pretty; }
+.vo-a-done button { justify-self: start; padding: .4rem 0 1px; font-size: .8rem; letter-spacing: .2em; border-bottom: 1px solid var(--under); }
+.vo-a-tokyo { display: grid; gap: .7rem; }
+.vo-a-tokyo > p:last-child { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; letter-spacing: .1em; }
+.vo-a-tokyo a[lang="en"] { font-family: var(--latin); font-size: .95rem; letter-spacing: .05em; }
+.vo-colophon .vo-ask .vo-ask-go { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; }
+@media (min-width: 760px) {
+  .vo-a { grid-template-columns: minmax(0, 38rem); justify-content: center; gap: 4.6rem; padding-top: 6.5rem; }
+  .vo-a-ex { padding-top: .5rem; }
+  .vo-a-facts > div { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; gap: 1.2rem; }
+}
+
 /* 一枚の画面 */
 .vo-viewer { position: fixed; inset: 0; z-index: 60; --vg: var(--paper); --vf: var(--ink); }
 .vo-viewer.is-night { --vg: var(--night); --vf: var(--night-ink); }

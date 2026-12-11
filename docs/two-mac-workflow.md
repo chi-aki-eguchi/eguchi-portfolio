@@ -79,6 +79,39 @@ git push
 - `.codex/` や各AIの個人設定・記憶はそのMacだけのもの。もう1台へ自動では渡らない。
 - Mac を切り替える前に、必要な差分と `task.md` を commit / push しておく。
 
+## Gemini（Antigravity）
+
+Gemini は Google の Antigravity で動かす（2026-12-11 から）。コマンド版 `agy` とアプリ Antigravity があり、ログインは共通。どちらもこのリポジトリの `AGENTS.md` をそのまま読むので、Claude・Codex と同じ決まりで動く。担当は `AGENTS.md` の分担を見る。
+
+各 Mac で一度だけ入れる。ほかの道具を更新しないよう `HOMEBREW_NO_AUTO_UPDATE=1` を付ける。
+
+```sh
+HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask antigravity-cli antigravity
+```
+
+- `agy` の更新は `brew upgrade --cask antigravity-cli`（Homebrew で入れた `agy` は自分では更新しない）。アプリは自分で更新する。
+- ログインは江口さん本人が、アプリか、リポジトリのフォルダで起動した `agy` で、Google AI Pro の Google アカウントを選んで行う。`agy` を初めてこのフォルダで起動すると、フォルダを信頼するかを聞かれる。
+- 使えるモデルは `agy models`、残りの量は `agy usage`（どちらもログイン後）。Gemini 4 Neon は Google AI Pro の有料プランで使える。無料の試用では Gemini 4 Hydrogen だけ。上限は5時間ごとに戻り、週の上限もある。
+- 上限を超えたあとに払って使い続ける「AI クレジット」は使わない（`useG1Credits` は既定の `false` のまま）。
+- `~/.gemini/antigravity-cli/settings.json` に、`.env` を読ませない決まりと、`git push` を毎回確かめる決まりを置く。パスは、その Mac のリポジトリと worktree の絶対パスにする。
+
+```json
+{
+  "permissions": {
+    "ask": ["command(git push)"],
+    "deny": ["read_file(/Users/<名前>/<リポジトリ>/.env)"]
+  }
+}
+```
+
+Claude や Codex から Gemini に相談するときは `scripts/ai/ask-gemini.sh` を使う。リポジトリのルートで `agy -p` を呼び、この実行の間だけファイルの書き込み・コマンド・外部サイトを禁止するので、Gemini は読んで答えるだけになる。
+
+```sh
+scripts/ai/ask-gemini.sh "$(cat 相談.md)" gemini-4-neon
+```
+
+送った文と、Gemini が読んだファイルは Google に渡る。秘密の値、人の個人情報、まだ出していない写真や依頼の中身は入れない。
+
 ## 避けること
 
 - リポジトリ丸ごとの iCloud / Dropbox 同期。

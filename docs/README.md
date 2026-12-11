@@ -6,6 +6,7 @@
 
 | 知りたいこと | 文書 |
 |---|---|
+| Gemini（Antigravity）の導入と、Claude・Codexからの呼び方（2026-12-11） | `docs/two-mac-workflow.md` の「Gemini（Antigravity）」 |
 | 東京の旅行者向け撮影プラン `/tokyo`（2026-11-12） | `docs/specs/tokyo-shoot-20261112.md` |
 | Info・Worksの読み込みとトップの横向き表示（2026-11-11） | `docs/specs/site-arrival-20261111.md` |
 | 仕事・作品の紹介ページ（初期版） | `docs/specs/portfolio-introduction-v0.md` |

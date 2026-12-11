@@ -170,6 +170,8 @@ function oneLine(text, max = 60) {
 /**
  * Stop：この回に画面に出た文に英語があれば止める。返答が英語なら日本語で書き直させ、考える過程だけが英語なら、
  * 書き直しは求めずに次から日本語で考えるよう伝える（過ぎた考える過程は書き直せない）。
+ * 最後の返答は、入力の last_assistant_message（全文）でも見る。Claude Code 2.1.341 では、Stop の時点で記録にも
+ * 入っていたが、記録の書き込みを待たずに判定できる（2026-12-12 に確かめた）。
  */
 export function onStop(input, readLines = linesFromEnd) {
   if (!input || input.stop_hook_active) return null;

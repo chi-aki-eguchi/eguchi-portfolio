@@ -516,7 +516,7 @@ export function startVolume(
     colo.innerHTML = `<h2>${esc(book.name)}${book.nameEn ? `<small>${esc(book.nameEn)}</small>` : ""}</h2>
 ${P.lines.length ? `<p>${P.lines.map((line) => `<span class="vo-line">${esc(line)}</span>`).join("")}</p>` : ""}
 ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</p>` : ""}
-<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${esc(line)}</span>`).join("")}</p>` : ""}<p><a href="${esc(P.askHref)}">ご依頼・ご相談</a></p></div>
+<div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${esc(line)}</span>`).join("")}</p>` : ""}<p><a href="${esc(P.askHref)}">フォームで相談する</a></p></div>
 <p class="vo-note">これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p>`;
     home.appendChild(colo);
     sections = $$<HTMLElement>(".vo-sec", home);
@@ -969,7 +969,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     const night = root.classList.contains("is-dark");
     viewer.classList.toggle("is-night", night);
     // 「閉じる」は目次と同じ右上。めくる「‹ ›」は親指の届く下に置く（2026-12-11、オーナー「もっと直感的に」）。
-    viewer.innerHTML = `<div class="vo-v-bg"></div><div class="vo-v-stage"></div><div class="vo-v-scroll" tabindex="0" aria-label="写真（左右の矢印キーでめくる）">${list.map(() => '<div class="vo-v-snap"></div>').join("")}</div>
+    viewer.innerHTML = `<div class="vo-v-bg"></div><div class="vo-v-stage"></div><div class="vo-v-scroll" tabindex="0" aria-label="写真（左右の矢印キーでめくれます）">${list.map(() => '<div class="vo-v-snap"></div>').join("")}</div>
 <div class="vo-v-top"><span class="vo-v-ttl">${esc(title)}</span><span class="vo-v-tools"><button type="button" class="vo-v-ground">${groundLabel(night)}</button><button type="button" class="vo-v-close">閉じる</button></span></div>
 <div class="vo-v-pager"><button type="button" class="vo-v-prev" aria-label="前の写真"></button><span class="vo-v-n"></span><button type="button" class="vo-v-next" aria-label="次の写真"></button></div><div class="vo-v-line"></div>`;
     viewer.hidden = false;
@@ -1159,7 +1159,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
           b.style.setProperty("--r", ratio(photo));
           b.dataset.i = String(n++);
           b.dataset.voTile = "";
-          b.setAttribute("aria-label", photo.alt ? `${photo.alt}（大きく見る）` : "このコマを大きく見る");
+          b.setAttribute("aria-label", photo.alt ? `${photo.alt}（大きく見る）` : "コマを大きく見る");
           tiles.set(b, photo);
           r.appendChild(b);
         }

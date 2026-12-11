@@ -198,8 +198,10 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-w-error { padding: 2rem var(--inset); color: var(--vo-sub); }
 .vo-w-error a { margin-left: .8em; color: var(--vo-fg); border-bottom: 1px solid currentColor; }
 .vo-w-end { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 3.4rem var(--inset) 4.2rem; font-size: .8rem; letter-spacing: .16em; }
-.vo-w-end .vo-next { text-align: right; }
-.vo-w-end .vo-next small { display: block; color: var(--vo-sub); font-size: .68rem; letter-spacing: .2em; }
+/* 「戻る」の左向きの山形と対になるよう、「次」の題の右に右向きの山形を置く（2026-12-11、Gemini の校正「記号を揃えると、押すと次へ進むことが一目で分かる」） */
+.vo-w-end .vo-next { display: inline-grid; grid-template-columns: auto auto; column-gap: .6em; align-items: center; justify-items: end; text-align: right; }
+.vo-w-end .vo-next::after { content: ""; width: .4rem; height: .4rem; border-right: 1px solid currentColor; border-top: 1px solid currentColor; transform: rotate(45deg); }
+.vo-w-end .vo-next small { grid-column: 1 / -1; display: block; color: var(--vo-sub); font-size: .68rem; letter-spacing: .2em; }
 .vo-w-end .vo-next b { font-weight: 500; font-size: 1.25rem; letter-spacing: .1em; border-bottom: 1px solid color-mix(in srgb, var(--vo-fg) 40%, transparent); }
 @media (min-width: 760px) {
   .vo-w-top { grid-template-columns: 1fr auto auto 1fr; column-gap: clamp(26px, 3vw, 58px); justify-items: start; align-items: start; padding-top: 1svh; }

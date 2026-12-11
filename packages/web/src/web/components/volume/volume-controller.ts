@@ -985,13 +985,21 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     $("b", box).textContent = work.title;
     input.value = contactReferenceValue(work.title, workPublicUrl(form.siteUrl || undefined, window.location.origin, work.slug));
   }
-  /** 相談のフォームへ送る。読み上げとキーボードの注目は、フォームの見出しへ。 */
-  function jumpToForm(smooth: boolean) {
+  /**
+   * 相談のフォームの頭（「ご相談」）を、上の帯のすぐ下へ送る。帯が出ていても、帯の字が見出しや文に重ならない
+   * （帯の高さぶん空けると、帯の下にはよくある質問との間の余白だけが来る）。
+   */
+  function showForm(smooth: boolean) {
     const section = $("#vo-form", workPg);
     if (!section) return;
-    const top = section.getBoundingClientRect().top - workPg.getBoundingClientRect().top + workPg.scrollTop - 12;
-    workPg.scrollTo({ top, behavior: smooth && !reduce ? "smooth" : "auto" });
+    const top = section.getBoundingClientRect().top - workPg.getBoundingClientRect().top + workPg.scrollTop - band.offsetHeight - 8;
+    workPg.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduce ? "smooth" : "auto" });
+  }
+  /** 相談のフォームへ送る。読み上げとキーボードの注目は、フォームの見出しへ。 */
+  function jumpToForm(smooth: boolean) {
+    showForm(smooth);
     const heading = $("#vo-form-h", workPg);
+    if (!heading) return;
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   }
@@ -1004,6 +1012,8 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       formEl.hidden = true;
       const box = $(".vo-a-done", workPg);
       box.hidden = false;
+      // フォームが消えて頁が縮むので、「ご相談」と送れたことの文を帯の下に出す。
+      showForm(false);
       box.focus({ preventScroll: true });
     };
     // 人には見えない欄が埋まっていたら機械の送信。送ったふりをして、何も送らない（今までの Contact と同じ）。

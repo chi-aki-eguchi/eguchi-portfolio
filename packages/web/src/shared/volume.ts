@@ -25,6 +25,7 @@ import { orientedDimensions } from "./image-url";
 import { monthlyReviewSubject } from "./monthly-review-inquiry";
 import { photoAltText, type AltTextPhoto } from "./photo-alt";
 import { photographyInquiryFor } from "./photography-inquiry";
+import { profilePhotoLayout } from "./profile-photo";
 import { isServiceOwnerSite } from "./service-visibility";
 import { VOLUME_CHAPTER_PATH, isVolumePath, tidyVolumePath } from "./volume-path";
 
@@ -109,6 +110,8 @@ export type VolumeLink = { label: string; href: string };
 
 export type VolumeProfile = {
   lines: string[];
+  /** 奥付に置くプロフィールの写真（設定の profilePhotoUrl）。「写真を出さない」（profileLayout = quiet）なら null。 */
+  photo: string | null;
   links: VolumeLink[];
   askTitle: string;
   ask: string[];
@@ -282,8 +285,10 @@ function profileOf(settings: SettingsLike): VolumeProfile {
   }
   // 地域・流れは撮影のご依頼の頁に移した（2026-12-11 夜）。奥付には一行だけ残し、頁へのリンクを置く。
   const ask = [text(settings, "homeCtaText")].filter(Boolean);
+  const photo = text(settings, "profilePhotoUrl");
   return {
     lines,
+    photo: photo && profilePhotoLayout(text(settings, "profileLayout")) !== "quiet" ? photo : null,
     links,
     askTitle: text(settings, "homeCtaTitle") || "撮影のご依頼",
     ask,
@@ -483,7 +488,8 @@ function askOf(
     count: examples.length,
     // 見開きと頁の頭の添え書きは、料金の名前と値段（無ければ依頼の一文）。
     meta: plans.length ? plans.map((plan) => [plan.title, plan.price].filter(Boolean).join(" ")) : lead ? [lead] : [],
-    text: inquiry?.intro ?? text(settings, "contactIntro"),
+    // 公開サイトはフォームの下にこの一文を置くが、本では章の頭に置き、フォームは章の終わりにある。
+    text: inquiry ? inquiry.intro.replace("このフォームから", "下のフォームから") : text(settings, "contactIntro"),
     photos: examples,
     plans,
     areas: text(settings, "contactAreas"),

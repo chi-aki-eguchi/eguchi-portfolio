@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
-import { api, jsonOrThrow } from "../lib/api";
-import { loadPhotos } from "../lib/early-photos";
 import { sortPhotosBySetting } from "../lib/photo-sort";
 import { fetchSeriesDetail, seriesDetailQueryKey } from "../hooks/useSeriesDetail";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -22,6 +20,7 @@ import {
   volumeLeadLongEdge,
   type VolumeController,
 } from "../components/volume/volume-controller";
+import { volumeQueries } from "../components/volume/volume-data";
 import "../components/volume/volume.css";
 
 /** 中身が届くまでの紙。controller が始まると、同じ箱が本になる（.vo）。 */
@@ -38,25 +37,14 @@ const PAPER: CSSProperties = { position: "fixed", inset: 0, zIndex: 10, backgrou
 export default function VolumePage({ path, children }: { path: string; children: ReactNode }) {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
-  const settingsQ = useQuery({
-    queryKey: ["settings"],
-    queryFn: async () => jsonOrThrow(await api.settings.$get()),
-  });
-  const photosQ = useQuery({ queryKey: ["photos"], queryFn: loadPhotos });
-  const seriesQ = useQuery({ queryKey: ["series"], queryFn: async () => jsonOrThrow(await api.series.$get()) });
-  const worksQ = useQuery({
-    queryKey: ["works"],
-    queryFn: async () => jsonOrThrow(await api.series.$get({ query: { kind: "work" } })),
-  });
-  const heroQ = useQuery({
-    queryKey: ["hero-photos"],
-    queryFn: async () => jsonOrThrow(await api["hero-photos"].$get()),
-  });
-  // 撮影のご依頼の料金（今までの Contact と同じ鍵）。読めなくても本は開く（料金の段を出さないだけ）。
-  const pricingQ = useQuery({
-    queryKey: ["pricing"],
-    queryFn: async () => jsonOrThrow(await api.pricing.$get()),
-  });
+  // 中身の頼み方は volume-data.ts（VolumeGate がログインの確かめと同時に先に頼んでいる）。
+  const settingsQ = useQuery(volumeQueries.settings);
+  const photosQ = useQuery(volumeQueries.photos);
+  const seriesQ = useQuery(volumeQueries.series);
+  const worksQ = useQuery(volumeQueries.works);
+  const heroQ = useQuery(volumeQueries.hero);
+  // 料金は読めなくても本は開く（料金の段を出さないだけ）。
+  const pricingQ = useQuery(volumeQueries.pricing);
   const search = useSearch();
 
   // 表紙の写真は、ほかの中身を待たずに読み始める（届いたら本の表紙と同じ住所で使われる）。

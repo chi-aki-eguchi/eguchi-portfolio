@@ -1,11 +1,28 @@
-import { lazy, Suspense, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi, jsonOrThrow } from "../../lib/api";
 import { leaveVolumePreview, volumePreviewRequested } from "../../lib/volume-preview";
 import { isVolumePath } from "../../../shared/volume-path";
+import { prefetchVolume } from "./volume-data";
 
-const VolumePage = lazy(() => import("../../pages/volume"));
+/**
+ * 本の部品（pages/volume）。React の lazy と Suspense を使わずに自分で読む：Suspense は届いた中身を出すのを
+ * 最大 0.3 秒まとめて待つので、そのあいだ本の中身を頼み始められなかった（2026-12-11 の見直し）。
+ */
+type VolumeModule = typeof import("../../pages/volume");
+let volumeModule: Promise<VolumeModule> | null = null;
+let volumeLoaded: VolumeModule | null = null;
+function loadVolume(): Promise<VolumeModule> {
+  volumeModule ??= import("../../pages/volume").then(
+    (mod) => (volumeLoaded = mod),
+    (error: unknown) => {
+      volumeModule = null;
+      throw error;
+    },
+  );
+  return volumeModule;
+}
 
 /** 紙の色だけの画面。確かめているあいだに、今までの形が一瞬見えないように。 */
 const BLANK: CSSProperties = { position: "fixed", inset: 0, zIndex: 10, background: "#faf9f6" };
@@ -61,14 +78,34 @@ function Note({ children }: { children: ReactNode }) {
 export function VolumeGate({ children }: { children: ReactNode }) {
   const requested = volumePreviewRequested();
   const [location] = useLocation();
+  const queryClient = useQueryClient();
   const me = useQuery({
     queryKey: ["admin-me"],
     queryFn: async () => jsonOrThrow<{ authenticated: boolean }>(await adminApi.me.$get()),
     retry: false,
     enabled: requested,
   });
+  const candidate = requested && isVolumePath(location);
+  const [mod, setMod] = useState<VolumeModule | null>(volumeLoaded);
+  const [modFailed, setModFailed] = useState(false);
+  // ログインの確かめを待たずに、本の部品と中身（どれも公開の物）を読み始める。
+  useEffect(() => {
+    if (!candidate || mod) return;
+    let alive = true;
+    prefetchVolume(queryClient);
+    loadVolume().then(
+      (loaded) => {
+        if (alive) setMod(loaded);
+      },
+      () => {
+        if (alive) setModFailed(true);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [candidate, mod, queryClient]);
   if (!requested) return <>{children}</>;
-  const candidate = isVolumePath(location);
   const admin = location === "/admin" || location.startsWith("/admin/");
   if (me.isPending) return candidate ? <div style={BLANK} /> : <>{children}</>;
   if (!me.data?.authenticated)
@@ -99,9 +136,19 @@ export function VolumeGate({ children }: { children: ReactNode }) {
         )}
       </>
     );
-  return (
-    <Suspense fallback={<div style={BLANK} />}>
-      <VolumePage path={location}>{children}</VolumePage>
-    </Suspense>
-  );
+  if (modFailed && !mod)
+    return (
+      <>
+        {children}
+        <Note>
+          <span>下書きを読み込めませんでした。</span>
+          <a href={window.location.href} style={NOTE_ACTION}>
+            もう一度読み込む
+          </a>
+        </Note>
+      </>
+    );
+  if (!mod) return <div style={BLANK} />;
+  const VolumePage = mod.default;
+  return <VolumePage path={location}>{children}</VolumePage>;
 }

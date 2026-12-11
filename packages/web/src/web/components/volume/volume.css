@@ -9,6 +9,7 @@
   size-adjust: 108%;
   unicode-range: U+0020-007E, U+00A0-00FF, U+2010-2015, U+2018-201D, U+2026;
 }
+/* 明朝はサイトに出る字だけに減らした物（scripts/fonts/aki-mincho-subset.ts で作る。設定の文に新しい字が増えたら作り直す）。 */
 @font-face {
   font-family: "Aki Mincho";
   src: url("/fonts/aki/shippori-mincho-medium.woff2") format("woff2");
@@ -94,6 +95,11 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-spine .vo-rule { inline-size: 2.3rem; block-size: 1px; background: var(--vo-fg); opacity: .5; transform: scaleY(0); transform-origin: top; }
 .vo-spine .vo-ttl { margin: 0; font-size: 1.34rem; font-weight: 500; letter-spacing: .34em; line-height: 1; white-space: nowrap; }
 .vo-spine .vo-ttl.is-latin { font-family: var(--latin); font-size: 1.5rem; letter-spacing: .1em; }
+/* 和文の題に混ざる欧字（Still,life京都）。全部欧字の題（.is-latin）と同じ字体・大きさ・字間に組み、後ろの和字とは字間ほど空ける。 */
+.vo-lat { font-family: var(--latin); font-size: 1.12em; letter-spacing: .08em; }
+.vo-lat.is-before { margin-inline-end: .2em; }
+.vo-spine .vo-ttl .vo-lat { letter-spacing: .1em; }
+.vo-w-head h1 .vo-lat { letter-spacing: .02em; }
 .vo-spine .vo-no, .vo-spine .vo-ttl { opacity: 0; transition: opacity 1s var(--ease); }
 .vo-sec.is-on > .vo-spine .vo-no { opacity: 1; transition-delay: .15s; }
 .vo-sec.is-on > .vo-spine .vo-rule { transform: scaleY(1); transition: transform 1s var(--ease) .3s; }
@@ -113,15 +119,19 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-colophon .vo-ask b { font-weight: 500; font-size: 1rem; letter-spacing: .2em; }
 .vo-colophon .vo-note { font-size: .68rem; color: var(--vo-sub); letter-spacing: .1em; }
 .vo-colophon .vo-note a { margin-left: .8em; color: var(--vo-fg); }
+/* 奥付の写真（プロフィールの写真、2026-12-12）。スマホは文の上、パソコンは見開きの左の頁に置く。 */
+.vo-colo-text { display: grid; gap: 1.5rem; min-width: 0; }
+.vo-portrait { margin: 0; }
+.vo-colophon.has-portrait { row-gap: 2.2rem; }
+/* 見開きは一枚ずつめくる（パソコンも。2026-12-11 の見直しで、マウスのホイール一目盛りが見開きの途中で止まっていた）。 */
+.vo-home { scroll-snap-type: y mandatory; }
+.vo-sec { scroll-snap-align: start; scroll-snap-stop: always; }
 @media (max-width: 759px) {
-  .vo-home { scroll-snap-type: y mandatory; }
-  .vo-sec { height: 100svh; scroll-snap-align: start; scroll-snap-stop: always; }
+  .vo-sec { height: 100svh; }
   .vo-colophon { height: auto; min-height: 100svh; }
 }
 @media (min-width: 760px) {
   .vo { --band: 4rem; }
-  .vo-home { scroll-snap-type: y proximity; }
-  .vo-sec { scroll-snap-align: start; }
   .vo-marks { left: 18px; }
   .vo-marks li { width: 10px; }
   .vo-cover { grid-template-columns: 1fr auto auto 1fr; column-gap: clamp(26px, 3vw, 58px); }
@@ -140,6 +150,8 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
   .vo-spine .vo-ttl { font-size: clamp(2rem, 2.6vw, 3.2rem); }
   .vo-spine .vo-ttl.is-latin { font-size: clamp(2.3rem, 3vw, 3.7rem); }
   .vo-colophon { grid-template-columns: minmax(0, 34rem); justify-content: center; gap: 1.9rem; }
+  .vo-colo-text { gap: 1.9rem; }
+  .vo-colophon.has-portrait { grid-template-columns: minmax(0, 30rem) minmax(0, 30rem); column-gap: clamp(3rem, 6vw, 6.5rem); align-items: center; }
 }
 
 /* 目次 */
@@ -307,6 +319,15 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
   .vo-a-ex { padding-top: .5rem; }
   .vo-a-facts > div { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; gap: 1.2rem; }
 }
+/* パソコンの本文は 15px（2026-12-12）。13px のままでは、広い画面で詩・奥付・依頼の文が小さく沈んでいた。
+   見出し・添え書き・番号は今の大きさのまま。 */
+@media (min-width: 1024px) {
+  .vo-w-text, .vo-colo-text, .vo-a-facts dd, .vo-a-faq summary, .vo-a-faq details p, .vo-a .vo-a-note { font-size: .9375rem; }
+  .vo-colophon h2 { font-size: 1.6rem; }
+  .vo-colophon h2 small { font-size: 1rem; }
+  .vo-colophon .vo-links { font-size: 1.05rem; }
+  .vo-colophon .vo-ask b { font-size: 1.1rem; }
+}
 
 /* 一枚の画面 */
 .vo-viewer { position: fixed; inset: 0; z-index: 60; --vg: var(--paper); --vf: var(--ink); }
@@ -327,7 +348,10 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-v-ground { font-size: .76rem; letter-spacing: .16em; }
 .vo-v-close { font-size: .875rem; letter-spacing: .34em; }
 .vo-v-pager { position: absolute; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; color: var(--vf); opacity: 0; transition: opacity .5s var(--ease), color .6s var(--ease); }
-.vo-viewer.is-on .vo-v-top, .vo-viewer.is-on .vo-v-pager { opacity: 1; }
+/* 上の字（題・閉じる）と「2 / 5」は、地が下の頁を覆ってから出す（開く途中で、下の頁の題と重ねて見せない）。
+   閉じるときは待たずに消える。下の頁の帯は、開いているあいだ消しておく。 */
+.vo-viewer.is-on .vo-v-top, .vo-viewer.is-on .vo-v-pager { opacity: 1; transition: opacity .45s var(--ease) .26s, color .6s var(--ease); }
+.vo.is-viewing .vo-band { opacity: 0 !important; transition-duration: .2s; }
 .vo-v-n { min-width: 5.2em; text-align: center; font-family: var(--latin); font-size: .95rem; letter-spacing: .1em; white-space: nowrap; }
 .vo-v-pager button { width: 44px; height: 44px; display: grid; place-items: center; }
 .vo-v-pager button::before { content: ""; width: .5rem; height: .5rem; border-left: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateX(.12rem) rotate(45deg); }

@@ -174,6 +174,22 @@ describe("本の中身を組む", () => {
     expect(book.profile.askHref).toBe("/contact");
   });
 
+  test("奥付の写真はプロフィールの写真。「写真を出さない」を選んでいれば出さない", () => {
+    const portrait = (profileLayout?: string) =>
+      buildVolumeBook({
+        settings: { profilePhotoUrl: "/api/images/profile/me.jpg", ...(profileLayout ? { profileLayout } : {}) },
+        series: [],
+        works: [],
+        photos: [],
+        hero: [],
+        exhibitions: [],
+      }).profile.photo;
+    expect(portrait()).toBe("/api/images/profile/me.jpg");
+    expect(portrait("stack")).toBe("/api/images/profile/me.jpg");
+    expect(portrait("quiet")).toBeNull();
+    expect(book.profile.photo).toBeNull();
+  });
+
   test("表紙の写真を選んでいなければ、最初の章の表紙を使う", () => {
     const plain = buildVolumeBook({
       settings: {},

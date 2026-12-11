@@ -105,6 +105,24 @@ function phrased(text: string): string {
     .join("");
   return `<span class="ja-phrases">${body}</span>`;
 }
+/**
+ * 題の欧字（2026-12-12）。「Still,life京都」のように和文に欧字が混ざる題では、欧字にも和文の広い字間（.34em）が
+ * 掛かり、「S t i l l ,」とばらけて見えた（全部欧字の「Ishigaki Island」は欧文の字体で詰めて組んでいる）。
+ * 欧字の連なりだけを .vo-lat で包み、全部欧字の題（.is-latin）と同じ字体・字間にそろえる。数字だけの連なりは包まない。
+ */
+const LATIN_RUN = /[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?/g;
+function titled(title: string): string {
+  if (isLatinTitle(title)) return esc(title);
+  let out = "";
+  let at = 0;
+  for (const m of title.matchAll(LATIN_RUN)) {
+    if (!/[A-Za-z]/.test(m[0])) continue;
+    const end = m.index + m[0].length;
+    out += `${esc(title.slice(at, m.index))}<span class="vo-lat${end < title.length ? " is-before" : ""}">${esc(m[0])}</span>`;
+    at = end;
+  }
+  return out + esc(title.slice(at));
+}
 const ratio = (photo: { w: number; h: number }) => (photo.w / photo.h).toFixed(4);
 
 /** 相談のフォーム。欄・確かめ・送り先は今までの Contact（web/pages/contact.tsx）と同じ。言葉は本の言葉（日本語）にする。 */
@@ -137,7 +155,7 @@ ${field(
 function askSectionsHtml(ask: VolumeAsk): string {
   const cases = ask.cases.length
     ? `<p class="vo-a-cases"><span>撮影の実例</span>${ask.cases
-        .map((c) => `<a href="${esc(c.path)}"${isLatinTitle(c.title) ? ' class="is-latin"' : ""}>${esc(c.title)}<small>${c.count}枚</small></a>`)
+        .map((c) => `<a href="${esc(c.path)}"${isLatinTitle(c.title) ? ' class="is-latin"' : ""}>${titled(c.title)}<small>${c.count}枚</small></a>`)
         .join("")}</p>`
     : "";
   const plans = ask.plans
@@ -230,7 +248,8 @@ void main(){
   gl_FragColor = vec4(mix(u_paper, c, a), 1.0);
 }`;
 
-type Plate = { photo: VolumePhoto; long?: () => number };
+/** fit：縦横の比が分からない写真（奥付のプロフィールの写真）。届いたら、その比に枠を合わせる。 */
+type Plate = { photo: VolumePhoto; long?: () => number; fit?: boolean };
 
 type ViewerState = {
   open: boolean;
@@ -320,11 +339,28 @@ export function startVolume(
   const registerPlate = (plate: Element | null, photo: VolumePhoto | null, long?: () => number) => {
     if (plate && photo) plates.set(plate, { photo, long });
   };
+  /** 比の分からない写真が届いたら、枠をその比にする（切り取らない）。 */
+  const fitPlate = (plate: HTMLElement, im: HTMLImageElement) => {
+    const info = plates.get(plate);
+    if (!info?.fit || !im.naturalWidth || !im.naturalHeight) return;
+    info.photo.w = im.naturalWidth;
+    info.photo.h = im.naturalHeight;
+    plate.style.setProperty("--r", ratio(info.photo));
+  };
+  /** プロフィールの写真が読めなかったら、枠ごと外して文だけの奥付にする（壊れた画像の枠を見せない）。 */
+  const dropPortrait = (plate: HTMLElement) => {
+    const fig = plate.closest<HTMLElement>(".vo-portrait");
+    fig?.closest(".vo-colophon")?.classList.remove("has-portrait");
+    fig?.remove();
+  };
 
   /* ── 現像（WebGL） ── */
   function settle(plate: HTMLElement) {
     const img = $<HTMLImageElement>("img", plate);
-    if (img && !img.getAttribute("src")) img.src = plateUrl(plate);
+    if (img && !img.getAttribute("src")) {
+      img.src = plateUrl(plate);
+      if (plates.get(plate)?.fit) img.decode().then(() => fitPlate(plate, img), () => dropPortrait(plate));
+    }
     plate.dataset.state = "1";
     plate.classList.add("is-done");
   }
@@ -340,6 +376,8 @@ export function startVolume(
       () => false,
     );
     if (destroyed) return;
+    if (ok) fitPlate(plate, img);
+    else if (plates.get(plate)?.fit) return dropPortrait(plate);
     const rect = plate.getBoundingClientRect();
     if (!ok || reduce || rect.width < 2 || plate.classList.contains("is-done")) {
       plate.classList.add("is-done");
@@ -504,30 +542,91 @@ export function startVolume(
     if (long * dprNow() > 640 * 1.15) return volumeLargeUrl(photo, long);
     return volumeThumbUrl(photo, width);
   }
-  function fillTile(tile: HTMLElement) {
-    if (tile.firstChild) return;
-    const photo = tiles.get(tile);
-    if (!photo) return;
+  /**
+   * 写真ごとに、もう届いている画像と、それで足りる枠の大きさ（画素）。Film の「大きく／小さく」で組み直しても、
+   * 届いている絵をすぐ置き、足りないときだけ鮮明な画像を読み終えてから替える（2026-12-11、押すとコマが一度
+   * ぜんぶ消えて出直していた）。
+   */
+  const tileHave = new Map<number, { url: string; px: number }>();
+  const tileNeed = (tile: HTMLElement) => {
+    const rect = tile.getBoundingClientRect();
+    return Math.max(rect.width, rect.height) * dprNow();
+  };
+  /** 届いている絵があれば、フェードせずにすぐ置く。 */
+  function placeTile(tile: HTMLElement): HTMLImageElement | null {
+    const have = tiles.get(tile) ? tileHave.get(tiles.get(tile)!.id) : undefined;
+    const now = tile.firstChild as HTMLImageElement | null;
+    if (now || !have) return now;
     const im = el("img");
     im.alt = "";
     im.decoding = "async";
-    im.onload = () => im.classList.add("is-in");
-    im.src = tileUrl(tile, photo);
+    im.src = have.url;
+    im.classList.add("is-in");
     tile.appendChild(im);
+    return im;
+  }
+  function fillTile(tile: HTMLElement, soon: boolean) {
+    const photo = tiles.get(tile);
+    if (!photo) return;
+    const need = tileNeed(tile);
+    const have = tileHave.get(photo.id);
+    const url = tileUrl(tile, photo);
+    const im = placeTile(tile);
+    if (have && (have.url === url || have.px >= need)) return;
+    const done = () => {
+      const now = tileHave.get(photo.id);
+      if (!now || now.px < need) tileHave.set(photo.id, { url, px: need });
+    };
+    if (!im) {
+      const first = el("img");
+      first.alt = "";
+      first.decoding = "async";
+      if (!soon) first.setAttribute("fetchpriority", "low");
+      first.addEventListener(
+        "load",
+        () => {
+          first.classList.add("is-in");
+          done();
+        },
+        { once: true },
+      );
+      first.src = url;
+      tile.appendChild(first);
+      return;
+    }
+    // 今の絵を置いたまま、鮮明な画像を読み終えてから替える（消えて出直さない）。
+    const next = new Image();
+    next.decoding = "async";
+    if (!soon) next.setAttribute("fetchpriority", "low");
+    next.onload = () => {
+      const swap = () => {
+        if (im.isConnected) im.src = url;
+        done();
+      };
+      next.decode().then(swap, swap);
+    };
+    next.src = url;
   }
   function watchTiles(scope: HTMLElement, screen: HTMLElement, selector: string) {
     const io = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
+        // 見えているコマから先に頼む。その先（少し下・上）の分は、見えている分のあとで、低い順位で。
+        const gap = (r: DOMRectReadOnly) => (r.bottom < 0 ? -r.bottom : r.top > window.innerHeight ? r.top - window.innerHeight : 0);
+        const near = entries.filter((entry) => entry.isIntersecting);
+        near.sort((a, b) => gap(a.boundingClientRect) - gap(b.boundingClientRect));
+        for (const entry of near) {
           io.unobserve(entry.target);
-          fillTile(entry.target as HTMLElement);
+          fillTile(entry.target as HTMLElement, gap(entry.boundingClientRect) === 0);
         }
       },
       { root: screen, rootMargin: "900px 0px" },
     );
     observers.push(io);
-    $$(selector, scope).forEach((tile) => io.observe(tile));
+    $$(selector, scope).forEach((tile) => {
+      // 届いている絵はすぐ置く（見張りの知らせは次のコマになるので、そのあいだ空の枠を見せない）。
+      placeTile(tile);
+      io.observe(tile);
+    });
     return io;
   }
   /** 押す前に、大きな一枚の画像を読み始めておく。 */
@@ -592,7 +691,7 @@ export function startVolume(
       s.dataset.path = chapter.path;
       const latin = isLatinTitle(chapter.title) ? " is-latin" : "";
       s.innerHTML = `${chapter.cover ? `<a class="vo-fig" href="${esc(chapter.path)}" style="--r:${ratio(chapter.cover)}" aria-label="${esc(chapter.title)}を見る">${plateHtml(chapter.cover)}</a>` : ""}
-<div class="vo-spine"><span class="vo-no">${kanjiNumber(i + 1)}</span><span class="vo-rule"></span><h2 class="vo-ttl${latin}">${esc(chapter.title)}</h2></div>
+<div class="vo-spine"><span class="vo-no">${kanjiNumber(i + 1)}</span><span class="vo-rule"></span><h2 class="vo-ttl${latin}">${titled(chapter.title)}</h2></div>
 <p class="vo-meta">${chapter.meta.map((m) => `<span>${esc(m)}</span>`).join("")}<a class="vo-go" href="${esc(chapter.path)}" tabindex="-1" aria-hidden="true">見る</a></p>`;
       registerPlate($(".vo-plate", s), chapter.cover);
       home.appendChild(s);
@@ -620,7 +719,13 @@ export function startVolume(
     const P = book.profile;
     const colo = el("section", "vo-sec vo-colophon");
     colo.dataset.info = "1";
-    colo.innerHTML = `<h2>${esc(book.name)}${book.nameEn ? `<small>${esc(book.nameEn)}</small>` : ""}</h2>
+    // 奥付の写真（プロフィールの写真。公開サイトの Info と同じ物、2026-12-12）。縦横の比は設定に無いので、
+    // 5:4 で場所を取り、届いたらその比に合わせる（切り取らない）。
+    const portrait: VolumePhoto | null = P.photo
+      ? { id: 0, w: 5, h: 4, url: P.photo, thumbUrl: null, mediumUrl: null, rotationDeg: null, alt: book.name }
+      : null;
+    if (portrait) colo.classList.add("has-portrait");
+    colo.innerHTML = `${portrait ? `<figure class="vo-portrait">${plateHtml(portrait)}</figure>` : ""}<div class="vo-colo-text"><h2>${esc(book.name)}${book.nameEn ? `<small>${esc(book.nameEn)}</small>` : ""}</h2>
 ${P.lines.length ? `<p>${P.lines.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}
 ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</p>` : ""}
 <div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}${
@@ -628,7 +733,8 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
         ? `<p class="vo-ask-go"><a href="${esc(ask.path)}">作例と料金を見る</a>${ask.form ? `<a href="${esc(ask.path)}#form">フォームで相談する</a>` : ""}</p>`
         : `<p><a href="${esc(P.askHref)}">フォームで相談する</a></p>`
     }</div>
-<p class="vo-note">${phrased("これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。")}<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p>`;
+<p class="vo-note">${phrased("これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。")}<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p></div>`;
+    if (portrait) plates.set($(".vo-plate", colo), { photo: portrait, fit: true });
     home.appendChild(colo);
     sections = $$<HTMLElement>(".vo-sec", home);
     marks.innerHTML = sections.map(() => "<li></li>").join("");
@@ -671,7 +777,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
       const url = plateUrl(plate);
       if (!url || fetched.has(url)) continue;
       fetched.add(url);
-      load(url).catch(() => {});
+      load(url).then((im) => fitPlate(plate, im), () => {});
     }
   }
 
@@ -744,7 +850,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
 <div class="vo-cols"><h2>目次</h2><ol>${rows
       .map(
         (r, n) =>
-          `<li style="--n:${n}"><a href="${esc(r.href)}" data-peek="${n}"><span class="vo-no">${r.no}</span><span class="vo-tt${isLatinTitle(r.title) ? " is-latin" : ""}">${esc(r.title)}</span><span class="vo-dots"></span><span class="vo-ct">${r.count}</span></a></li>`,
+          `<li style="--n:${n}"><a href="${esc(r.href)}" data-peek="${n}"><span class="vo-no">${r.no}</span><span class="vo-tt${isLatinTitle(r.title) ? " is-latin" : ""}">${titled(r.title)}</span><span class="vo-dots"></span><span class="vo-ct">${r.count}</span></a></li>`,
       )
       .join("")}</ol></div>
 <div class="vo-more"><a href="/">表紙</a><a href="/info">プロフィール</a>${book.ask ? `<a href="${esc(book.ask.path)}">${esc(book.ask.title)}</a>` : `<a href="/info">撮影のご依頼</a>`}</div>`;
@@ -875,11 +981,11 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     // 撮影のご依頼の頁は長いので、頭から相談のフォームへ一押しで行ける。
     const toForm = isAsk && book.ask?.form ? `<p class="vo-w-ask"><a href="#vo-form" data-vo-jump>相談のフォームへ</a></p>` : "";
     workPg.innerHTML = `<div class="vo-inner"><div class="vo-w-top">${c ? plateHtml(c) : ""}
-<div class="vo-spine">${index >= 0 ? `<span class="vo-no">${kanjiNumber(index + 1)}</span>` : ""}<span class="vo-rule"></span><h2 class="vo-ttl${latin}">${esc(chapter.title)}</h2></div>
-<div class="vo-w-head"><h1 class="${latin.trim()}">${esc(chapter.title)}</h1><p>${chapter.meta.map(esc).join("　")}</p>${chapter.text ? `<div class="vo-w-text">${phrased(chapter.text)}</div>` : ""}${askThis}${toForm}</div></div>
+<div class="vo-spine">${index >= 0 ? `<span class="vo-no">${kanjiNumber(index + 1)}</span>` : ""}<span class="vo-rule"></span><h2 class="vo-ttl${latin}">${titled(chapter.title)}</h2></div>
+<div class="vo-w-head"><h1 class="${latin.trim()}">${titled(chapter.title)}</h1><p>${chapter.meta.map(esc).join("　")}</p>${chapter.text ? `<div class="vo-w-text">${phrased(chapter.text)}</div>` : ""}${askThis}${toForm}</div></div>
 ${isAsk && chapter.count > 0 ? `<h2 class="vo-a-ex">作例<small>${chapter.count}枚</small></h2>` : ""}<div class="vo-rows" aria-busy="true"></div>
 ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
-<div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(next.href)}"><small>次</small><b>${esc(next.title)}</b></a></div></div>`;
+<div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(next.href)}"><small>次</small><b>${titled(next.title)}</b></a></div></div>`;
     const plate = $(".vo-w-top .vo-plate", workPg);
     registerPlate(plate, c);
     return plate;
@@ -1177,14 +1283,16 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     for (let j = k - 1; j <= k + 2; j++) stageImg(j);
     for (const [j, im] of V.imgs) im.style.opacity = j === k ? String(1 - f) : j === k + 1 ? String(f) : "0";
     const cur = Math.max(0, Math.min(last, Math.round(pos)));
-    const n = $(".vo-v-n", viewer);
-    if (cur !== V.i || !n.textContent) {
-      V.i = cur;
-      n.textContent = `${cur + 1} / ${V.list.length}`;
-      $(".vo-v-line", viewer).style.transform = `scaleX(${(cur + 1) / V.list.length})`;
-      $(".vo-v-prev", viewer).setAttribute("aria-disabled", String(cur === 0));
-      $(".vo-v-next", viewer).setAttribute("aria-disabled", String(cur === last));
-    }
+    if (cur !== V.i) count(cur);
+  }
+  /** 「2 / 5」と下の線。開いた瞬間から出す（写真が大きくなり終わるまで数が空いていた）。 */
+  function count(cur: number) {
+    const last = V.list.length - 1;
+    V.i = cur;
+    $(".vo-v-n", viewer).textContent = `${cur + 1} / ${V.list.length}`;
+    $(".vo-v-line", viewer).style.transform = `scaleX(${(cur + 1) / V.list.length})`;
+    $(".vo-v-prev", viewer).setAttribute("aria-disabled", String(cur === 0));
+    $(".vo-v-next", viewer).setAttribute("aria-disabled", String(cur === last));
   }
   const groundLabel = (night: boolean) => (night ? "背景を白に" : "背景を黒に");
   async function openViewer(
@@ -1204,7 +1312,10 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     viewer.innerHTML = `<div class="vo-v-bg"></div><div class="vo-v-stage"></div><div class="vo-v-scroll" tabindex="0" aria-label="写真（左右の矢印キーでめくれます）">${list.map(() => '<div class="vo-v-snap"></div>').join("")}</div>
 <div class="vo-v-top"><span class="vo-v-ttl">${esc(title)}</span><span class="vo-v-tools"><button type="button" class="vo-v-ground">${groundLabel(night)}</button><button type="button" class="vo-v-close">閉じる</button></span></div>
 <div class="vo-v-pager"><button type="button" class="vo-v-prev" aria-label="前の写真"></button><span class="vo-v-n"></span><button type="button" class="vo-v-next" aria-label="次の写真"></button></div><div class="vo-v-line"></div>`;
+    count(i);
     viewer.hidden = false;
+    // 下の頁の帯（「戻る」「目次」）は先に消す。一枚の画面の上の字（題・閉じる）と重ねて見せない。
+    root.classList.add("is-viewing");
     const sc = $(".vo-v-scroll", viewer);
     sc.scrollLeft = i * sc.clientWidth;
     let raf = 0;
@@ -1353,6 +1464,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     } else await wait(460);
     viewer.hidden = true;
     viewer.innerHTML = "";
+    root.classList.remove("is-viewing");
     V.imgs.clear();
     V.busy = false;
     if (view === "film" && tile) {
@@ -1369,6 +1481,18 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
   let filmTiles: IntersectionObserver | null = null;
   function layoutFilm() {
     const box = $(".vo-rolls", filmPg);
+    // 組み直しても、いちばん上に見えていたコマを同じ高さに残す（大きさを変えても、見ていた所から離れない）。
+    let anchor: { i: string; top: number } | null = null;
+    if (filmPg.scrollTop > 0) {
+      const edge = band.offsetHeight;
+      for (const t of $$(".vo-fr", box)) {
+        const r = t.getBoundingClientRect();
+        if (r.bottom > edge) {
+          anchor = { i: t.dataset.i ?? "", top: r.top };
+          break;
+        }
+      }
+    }
     box.innerHTML = "";
     const m = isMobile();
     const h = (m ? [40, 60, 96] : [64, 100, 156])[filmSize]!;
@@ -1406,6 +1530,10 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       }
       if (row.length) flush(true);
       box.appendChild(sec);
+    }
+    if (anchor) {
+      const t = $(`.vo-fr[data-i="${anchor.i}"]`, box);
+      if (t) filmPg.scrollTop += t.getBoundingClientRect().top - anchor.top;
     }
     filmTiles?.disconnect();
     filmTiles = watchTiles(box, filmPg, "[data-vo-tile]");
@@ -1483,10 +1611,23 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     void showHome(r.anchor === "info" ? "info" : null);
   }
 
-  /** 表紙と見開きを一枚めくる（ブラウザのスクロールで送る）。 */
+  /**
+   * 表紙と見開きを一枚めくる（ブラウザのスクロールで送る）。続けて押したときは、めくっている途中の行き先から数える
+   * （途中で押した分が消えないように）。最後の頁（奥付）が画面より長いときは、その中を送る。
+   */
+  let turnTo = -1;
+  let turnAt = 0;
   function turn(d: number) {
-    const next = sections[current + d];
-    if (next) home.scrollTo({ top: next.offsetTop, behavior: reduce ? "auto" : "smooth" });
+    const from = turnTo >= 0 && performance.now() - turnAt < 900 ? turnTo : current;
+    const i = Math.max(0, Math.min(sections.length - 1, from + d));
+    const behavior: ScrollBehavior = reduce ? "auto" : "smooth";
+    if (i === from) {
+      if (d > 0) home.scrollBy({ top: home.clientHeight * 0.8, behavior });
+      return;
+    }
+    turnTo = i;
+    turnAt = performance.now();
+    home.scrollTo({ top: sections[i]!.offsetTop, behavior });
   }
   /** 「戻る」：本の中から来たなら履歴を一つ戻る（スマホの「戻る」と同じ）。住所から直接来たなら本の見開きへ。 */
   function goBack() {
@@ -1554,6 +1695,9 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
   listen(window, "popstate", () => {
     if (V.open && !(history.state as { voViewer?: number } | null)?.voViewer) void closeViewer();
   });
+  // 表紙と見開きは、↓・→・PageDown・スペースで一枚めくる（↑・←・PageUp・Shift+スペースで戻る）。
+  // パソコンで開いてすぐキーを押しても、何も動かなかった（2026-12-11 の見直し）。
+  const TURN: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, " ": 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 };
   listen(window, "keydown", (event) => {
     const e = event as KeyboardEvent;
     if (V.open) {
@@ -1565,7 +1709,26 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
         e.preventDefault();
         V.go(-1);
       }
-    } else if (tocOpen && e.key === "Escape") leaveToc();
+      return;
+    }
+    if (tocOpen) {
+      if (e.key === "Escape") leaveToc();
+      return;
+    }
+    if (view !== "home" || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    const target = e.target as Element | null;
+    if (target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    // スペースは、押せる物（リンク・ボタン）の上ではそれを押す役に残す。
+    if (e.key === " " && target?.closest?.("a, button, summary")) return;
+    if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      turn(e.key === "Home" ? -sections.length : sections.length);
+      return;
+    }
+    const d = TURN[e.key];
+    if (!d) return;
+    e.preventDefault();
+    turn(e.key === " " && e.shiftKey ? -1 : d);
   });
   for (const pg of [workPg, filmPg]) {
     let last = 0;

@@ -249,7 +249,8 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-a .vo-a-pn { margin-top: .45rem; font-size: .74rem; color: var(--vo-sub); }
 .vo-a-flow { margin: 0; padding: 0; list-style: none; display: grid; gap: .5rem; }
 .vo-a-flow li { display: grid; grid-template-columns: 2.4em 1fr; align-items: baseline; }
-.vo-a-flow li > span { font-size: .72rem; color: var(--vo-sub); }
+/* 番号だけ小さく薄く（本文も文節ごとに span で包むので、名前で当てる） */
+.vo-a-flow .vo-a-n { font-size: .72rem; color: var(--vo-sub); }
 .vo-a-faq h2 { margin-bottom: 1rem; }
 .vo-a-faq details { border-top: 1px solid var(--hair); }
 .vo-a-faq details:last-child { border-bottom: 1px solid var(--hair); }

@@ -149,7 +149,7 @@ function askSectionsHtml(ask: VolumeAsk): string {
     )
     .join("");
   const flow = ask.flow.length
-    ? `<ol class="vo-a-flow">${ask.flow.map((step, i) => `<li><span>${kanjiNumber(i + 1)}</span>${phrased(step)}</li>`).join("")}</ol>`
+    ? `<ol class="vo-a-flow">${ask.flow.map((step, i) => `<li><span class="vo-a-n">${kanjiNumber(i + 1)}</span>${phrased(step)}</li>`).join("")}</ol>`
     : ask.flowText
       ? `<p>${phrased(ask.flowText)}</p>`
       : "";

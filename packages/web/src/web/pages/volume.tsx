@@ -135,7 +135,8 @@ export default function VolumePage({ path, children }: { path: string; children:
       node,
       current,
       {
-        navigate: (to, options) => navigateRef.current(to, { replace: !!options?.replace }),
+        navigate: (to, options) =>
+          navigateRef.current(to, { replace: !!options?.replace, state: options?.state ?? null }),
         photosOf,
       },
       pathRef.current,

@@ -24,7 +24,7 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo {
   --paper: #faf9f6; --ink: #2a2a28; --mute: #6f6c66; --night: #131312; --night-ink: #e8e6df; --night-mute: #8d8a82;
   --ease: cubic-bezier(.3,.12,.22,1); --fly: cubic-bezier(.32,.06,.14,1);
-  --inset: clamp(20px,5.2vw,64px); --band: 3.25rem;
+  --inset: clamp(20px,5.2vw,64px); --band: 3.25rem; --sab: env(safe-area-inset-bottom, 0px);
   --mincho: "Aki Latin","Aki Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
   --latin: "Aki Latin","Aki Mincho",serif;
   position: fixed; inset: 0; z-index: 10; overflow: hidden;
@@ -60,6 +60,9 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo.is-ready .vo-band { opacity: 1; }
 .vo-band a { pointer-events: auto; padding: .6rem 0; font-size: .875rem; letter-spacing: .34em; }
 .vo-band .vo-here { font-size: .72rem; letter-spacing: .16em; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.vo-back { display: inline-flex; align-items: center; gap: .6em; }
+.vo-back::before { content: ""; flex: none; width: .4rem; height: .4rem; border-left: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
+.vo-band .vo-back { letter-spacing: .3em; }
 .vo-band.is-away { opacity: 0 !important; pointer-events: none; }
 .vo-band.is-away a { pointer-events: none; }
 /* 隠れている帯へキーボードで戻ってきたら、帯を出す。 */
@@ -78,8 +81,11 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-cover .vo-nm { margin: 0; font-size: 1.5rem; font-weight: 500; letter-spacing: .56em; line-height: 1; }
 .vo-cover .vo-en { margin: 0; font-family: var(--latin); font-size: .95rem; letter-spacing: .18em; color: var(--vo-sub); opacity: 0; }
 .vo-chars span { opacity: 0; }
-.vo-hint { position: absolute; left: 50%; bottom: 20px; width: 1px; height: 36px; background: var(--vo-fg); opacity: 0; }
-.vo.is-ready .vo-hint { animation: vo-hint 2.6s var(--ease) 1.2s infinite; }
+.vo-hint { position: absolute; left: 50%; bottom: 6px; width: 44px; height: 58px; margin-left: -22px; }
+.vo-hint::before { content: ""; position: absolute; left: 50%; bottom: 14px; width: 1px; height: 36px; background: var(--vo-fg); opacity: 0; }
+.vo.is-ready .vo-hint::before { animation: vo-hint 2.6s var(--ease) 1.2s infinite; }
+/* 表紙の写真と名前、見開きの題と添え書きは押せる（表紙はめくる、見開きは作品を開く）。 */
+.vo-cover .vo-lead, .vo-cover .vo-colo, .vo-spread .vo-spine, .vo-spread .vo-meta { cursor: pointer; }
 @keyframes vo-hint { 0%, 100% { opacity: .08; } 50% { opacity: .5; } }
 .vo-spread { grid-template-columns: var(--inset) 1fr 3.2rem calc(var(--inset) * .35); grid-template-rows: 1fr auto auto 1fr; }
 .vo-spread .vo-fig { grid-column: 2; grid-row: 2; display: block; width: min(100%, calc(60svh * var(--r))); cursor: pointer; }
@@ -222,12 +228,20 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-v-snap { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 .vo-v-stage { position: absolute; inset: 0; pointer-events: none; }
 .vo-v-stage img { position: absolute; opacity: 0; }
-.vo-v-ui { position: absolute; left: var(--inset); right: var(--inset); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; color: var(--vf); font-size: .76rem; letter-spacing: .14em; opacity: 0; transition: opacity .5s var(--ease), color .6s var(--ease); }
-.vo-viewer.is-on .vo-v-ui { opacity: 1; }
-.vo-v-ttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vo-v-n { font-family: var(--latin); font-size: .95rem; letter-spacing: .1em; white-space: nowrap; }
-.vo-v-tools { display: flex; gap: 1.3rem; white-space: nowrap; }
-.vo-v-ui button { padding: .5rem 0; }
+.vo-v-scroll { touch-action: pan-x; }
+.vo-v-top { position: absolute; left: var(--inset); right: var(--inset); top: 0; height: var(--band); display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: var(--vf); font-size: .76rem; letter-spacing: .14em; opacity: 0; transition: opacity .5s var(--ease), color .6s var(--ease); }
+.vo-v-ttl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--vf) 70%, transparent); }
+.vo-v-tools { display: flex; align-items: center; gap: 1.4rem; white-space: nowrap; }
+.vo-v-top button { padding: .6rem 0; }
+.vo-v-ground { font-size: .76rem; letter-spacing: .16em; }
+.vo-v-close { font-size: .875rem; letter-spacing: .34em; }
+.vo-v-pager { position: absolute; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; color: var(--vf); opacity: 0; transition: opacity .5s var(--ease), color .6s var(--ease); }
+.vo-viewer.is-on .vo-v-top, .vo-viewer.is-on .vo-v-pager { opacity: 1; }
+.vo-v-n { min-width: 5.2em; text-align: center; font-family: var(--latin); font-size: .95rem; letter-spacing: .1em; white-space: nowrap; }
+.vo-v-pager button { width: 44px; height: 44px; display: grid; place-items: center; }
+.vo-v-pager button::before { content: ""; width: .5rem; height: .5rem; border-left: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateX(.12rem) rotate(45deg); }
+.vo-v-pager .vo-v-next::before { transform: translateX(-.12rem) rotate(-135deg); }
+.vo button[aria-disabled="true"] { opacity: .28; cursor: default; }
 .vo-v-line { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--vf); opacity: .5; transform-origin: left; transform: scaleX(0); }
 .vo-fly { position: fixed; z-index: 70; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; will-change: transform; object-fit: cover; }
 
@@ -236,7 +250,7 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-f-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding: 5svh var(--inset) 1.5rem; }
 .vo-f-head h1 { margin: 0; font-family: var(--latin); font-size: clamp(2.7rem, 11vw, 5rem); line-height: 1; font-weight: 500; letter-spacing: .03em; }
 .vo-f-head p { margin: .6rem 0 0; font-size: .72rem; letter-spacing: .14em; color: var(--vo-sub); }
-.vo-f-tools { display: flex; gap: 1.2rem; font-size: .74rem; letter-spacing: .16em; white-space: nowrap; }
+.vo-f-tools { display: flex; gap: 1.1rem; font-size: .74rem; letter-spacing: .14em; white-space: nowrap; }
 .vo-f-tools button { padding: .4rem 0; border-bottom: 1px solid color-mix(in srgb, var(--vo-fg) 40%, transparent); }
 .vo-roll { padding: 0 var(--inset) 1.9rem; }
 .vo-roll h2 { margin: 0 0 .5rem; display: flex; gap: 1.1em; align-items: baseline; font-size: .66rem; letter-spacing: .22em; color: var(--vo-sub); font-weight: 500; }

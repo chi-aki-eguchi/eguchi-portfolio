@@ -118,13 +118,33 @@ type SettingsLike = Record<string, unknown> | null | undefined;
 
 const KANJI_DIGITS = "〇一二三四五六七八九";
 
-/** 本の中の数（章の番号・枚数）。「53」→「五三」。 */
+function kanjiUnder10000(n: number): string {
+  let out = "";
+  let rest = n;
+  for (const [size, mark] of [
+    [1000, "千"],
+    [100, "百"],
+    [10, "十"],
+  ] as const) {
+    const digit = Math.floor(rest / size);
+    rest %= size;
+    if (digit) out += (digit === 1 ? "" : KANJI_DIGITS[digit]) + mark;
+  }
+  return rest ? out + KANJI_DIGITS[rest] : out;
+}
+
+/**
+ * 縦組みの中の数（章の番号・目次の枚数）。位取りで読む漢数字にする（「53」→「五十三」、「309」→「三百九」）。
+ * 一字ずつの「五三」は年号の書き方で、枚数には使わない（2026-12-11、オーナー「日本語が不自然」）。
+ * 横組みの添え書きの数は算用数字のまま（「53枚」）。
+ */
 export function kanjiNumber(value: number): string {
   if (!Number.isFinite(value) || value < 0) return "";
-  return String(Math.floor(value))
-    .split("")
-    .map((digit) => KANJI_DIGITS[Number(digit)] ?? digit)
-    .join("");
+  const n = Math.floor(value);
+  if (n === 0) return "〇";
+  const man = Math.floor(n / 10000);
+  const rest = n % 10000;
+  return (man ? `${kanjiUnder10000(man)}万` : "") + (rest ? kanjiUnder10000(rest) : "");
 }
 
 /** 英字だけの題（字の組み方を変える）。 */
@@ -255,7 +275,7 @@ export function buildVolumeBook(input: VolumeInput): VolumeBook {
       dark: false,
       cover: volumePhoto(coverSource, { photographerName, seriesName: shelf.title }),
       count,
-      meta: [(shelf.subtitle ?? "").trim(), years, `${kanjiNumber(count)}枚`].filter(Boolean),
+      meta: [(shelf.subtitle ?? "").trim(), years, `${count}枚`].filter(Boolean),
       text: (shelf.statement ?? "").trim(),
       photos: null,
     });
@@ -271,7 +291,7 @@ export function buildVolumeBook(input: VolumeInput): VolumeBook {
       dark: true,
       cover: photos[0] ?? null,
       count: photos.length,
-      meta: [show.dates.trim(), `${kanjiNumber(photos.length)}枚`].filter(Boolean),
+      meta: [show.dates.trim(), `${photos.length}枚`].filter(Boolean),
       text: show.text.trim(),
       photos,
     });

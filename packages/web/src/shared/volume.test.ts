@@ -33,9 +33,13 @@ const shelf = (id: number, slug: string, sortOrder: number, extra: Partial<Volum
 });
 
 describe("本の中の数と題", () => {
-  test("数は一字ずつ漢数字にする", () => {
-    expect(kanjiNumber(53)).toBe("五三");
-    expect(kanjiNumber(10)).toBe("一〇");
+  test("縦組みの数は、位取りで読む漢数字にする", () => {
+    expect(kanjiNumber(53)).toBe("五十三");
+    expect(kanjiNumber(10)).toBe("十");
+    expect(kanjiNumber(101)).toBe("百一");
+    expect(kanjiNumber(309)).toBe("三百九");
+    expect(kanjiNumber(1000)).toBe("千");
+    expect(kanjiNumber(12000)).toBe("一万二千");
     expect(kanjiNumber(0)).toBe("〇");
     expect(kanjiNumber(-1)).toBe("");
     expect(kanjiNumber(Number.NaN)).toBe("");
@@ -128,9 +132,9 @@ describe("本の中身を組む", () => {
   });
 
   test("添え書きは副題・期間・枚数。作品の写真は開くときに取り寄せる", () => {
-    expect(book.chapters[0]!.meta).toEqual(["静物", "2025", "二枚"]);
-    expect(book.chapters[1]!.meta).toEqual(["2024", "一枚"]);
-    expect(book.chapters[2]!.meta).toEqual(["一枚"]);
+    expect(book.chapters[0]!.meta).toEqual(["静物", "2025", "2枚"]);
+    expect(book.chapters[1]!.meta).toEqual(["2024", "1枚"]);
+    expect(book.chapters[2]!.meta).toEqual(["1枚"]);
     expect(book.chapters[0]!.photos).toBeNull();
     expect(book.chapters[0]!.dark).toBe(false);
   });
@@ -140,7 +144,7 @@ describe("本の中身を組む", () => {
     expect(show.dark).toBe(true);
     expect(show.photos?.map((p) => p.id)).toEqual([-1, -2]);
     expect(show.cover?.id).toBe(-1);
-    expect(show.meta).toEqual(["2026年11月1日〜3日", "二枚"]);
+    expect(show.meta).toEqual(["2026年11月1日〜3日", "2枚"]);
     expect(show.text).toBe("展示の文");
   });
 

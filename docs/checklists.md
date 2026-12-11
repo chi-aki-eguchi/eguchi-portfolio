@@ -26,6 +26,7 @@
 - master、thumb、medium、Lightbox、OGPのうち変更した経路を実画像で見る。
 - 保存キーの特殊文字と共有オブジェクトの参照を保持する。リサイズパラメータを増やしたらキャッシュキーも確認する。
 - `api/http-compression.ts` で本文と `Content-Encoding` が一致し、既に圧縮された応答へ重ねていないことを確かめる。HTMLの `no-store` も保持する。
+- 明朝（`public/fonts/aki/shippori-mincho-medium.woff2`）はサイトに出る字だけに減らしてある。設定・作品の文や画面の文字列に新しい漢字が増えたら `bun scripts/fonts/aki-mincho-subset.ts --crawl --dry-run` で足りない字を数え、あれば `--dry-run` を外して作り直す（足りない字は、公開サイトでは全部入りの TTF 8.6MB を読んで描き、下書きの本では端末の明朝で描く）。
 - より詳しい測定例が必要なら [agents/measuring.md](agents/measuring.md) の該当節を読む。
 
 ## 公開確認

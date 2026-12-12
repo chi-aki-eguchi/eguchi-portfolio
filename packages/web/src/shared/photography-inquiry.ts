@@ -20,6 +20,28 @@ export const PHOTOGRAPHY_INQUIRY = {
   ],
 } as const;
 
+/**
+ * 上のよくある質問を英語にしたもの。英語の本（「一冊の写真集」の下書き、shared/volume.ts）だけが使う（2026-12-12。
+ * Gemini の校正を見て、命令形と硬い言い回しをやわらげ、3つめを「その撮影の見積もり」の問いにした）。
+ * 英語の本には料金を載せない（2026-12-12、オーナー「英語版には料金を載せない」）ので、3つめの答えが見積もりの頼み方になる。
+ * 日本語の質問を直したら、こちらも合わせて直す。今の英語の依頼のページ（/en/contact）には出さない
+ * （photographyInquiryFor は英語に null のまま。本に切り替えるときに、この英語の質問ごと移る）。
+ */
+export const PHOTOGRAPHY_QUESTIONS_EN = [
+  {
+    q: "What should I include in my first message?",
+    a: "Whatever you know so far: what the photos are for, when and where you’d like to shoot, the number of people, and a rough budget. It also helps to know where the photos will appear, such as social media, a website, or print. It’s fine if some details aren’t decided yet.",
+  },
+  {
+    q: "I can’t quite put the mood I want into words.",
+    a: "You can include a link to any work on this site that caught your eye, or to a page about what you do. Even just telling me why you need the photos is enough, for example “I’d like photos with natural expressions” or “I need a profile photo for a new project.”",
+  },
+  {
+    q: "How can I find out the cost and turnaround for my shoot?",
+    a: "Get in touch with the details: what the shoot involves, where it would be, how the photos will be used, how many you need, and your deadline. If the shoot calls for wardrobe, hair and makeup, or a studio, let me know what you have in mind and what’s already arranged. From there, we’ll go over what’s possible and work out the fee, schedule, and other details together.",
+  },
+] as const;
+
 export function photographyInquiryFor(siteUrl: string | undefined, english = false) {
   return !english && isServiceOwnerSite(siteUrl, undefined) ? PHOTOGRAPHY_INQUIRY : null;
 }

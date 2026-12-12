@@ -445,6 +445,9 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo.is-en .vo-w-end { font-size: .9rem; letter-spacing: .04em; }
 .vo.is-en .vo-w-end .vo-next b:not([lang="ja"]) { letter-spacing: .02em; }
 .vo.is-en .vo-a-facts dd, .vo.is-en .vo-a .vo-a-note, .vo.is-en .vo-a-status, .vo.is-en .vo-a-done p, .vo.is-en .vo-a-tokyo > p:last-child { line-height: 1.75; letter-spacing: .01em; }
+/* よくある質問（英語の本は料金を載せず、3つめの答えが見積もりの頼み方。2026-12-12）。問いと答えも本文と同じ組みに */
+.vo.is-en .vo-a-faq summary, .vo.is-en .vo-a-faq details p { line-height: 1.75; letter-spacing: .01em; }
+.vo.is-en .vo-a-faq summary { text-wrap: balance; }
 .vo.is-en .vo-a-flow li { grid-template-columns: 1.7em 1fr; }
 .vo.is-en .vo-a-flow .vo-a-n { font-family: var(--latin); font-size: .85rem; }
 .vo.is-en .vo-a-cases small { font-size: .8rem; letter-spacing: .03em; }
@@ -469,7 +472,7 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 }
 @media (min-width: 1024px) {
   .vo-bio.is-alt { font-size: .8125rem; }
-  .vo.is-en .vo-w-text:not([lang="ja"]), .vo.is-en .vo-bio:not(.is-alt), .vo.is-en .vo-a-facts dd, .vo.is-en .vo-a .vo-a-note { font-size: 1.0625rem; }
+  .vo.is-en .vo-w-text:not([lang="ja"]), .vo.is-en .vo-bio:not(.is-alt), .vo.is-en .vo-a-facts dd, .vo.is-en .vo-a .vo-a-note, .vo.is-en .vo-a-faq summary, .vo.is-en .vo-a-faq details p { font-size: 1.0625rem; }
   .vo.is-en .vo-colophon h2 { font-size: 2.15rem; }
 }
 

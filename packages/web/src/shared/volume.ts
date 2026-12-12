@@ -17,8 +17,9 @@
  *   「撮影のご依頼を本の一章にする」と答えた）。作例は Portrait と同じ写真（選んだ写真、無ければ分類が人物の写真）、
  *   料金・地域・流れ・よくある質問・相談の送り先は、今までの依頼のページ（web/pages/contact.tsx）と同じ設定から読む。
  * - 英語の本（2026-12-12、完成までの順の二）。住所は頭に `/en`（shared/volume-path.ts）。英語の欄
- *   （profileBioEn・contactIntroEn など）を読み、英語の欄が無い文は訳さない：作品・展示の題と詩は原題のまま、
- *   料金とよくある質問は英語の欄が無いので出さない（今までの英語の依頼のページと同じ）。紹介の文は行ごとに
+ *   （profileBioEn・contactIntroEn など）を読み、英語の欄が無い文は訳さない：作品・展示の題と詩は原題のまま
+ *   （2026-12-12、オーナーが「日本語のままでOK」）。依頼の章の題は「Commissions」。料金は載せず（オーナー「英語版には
+ *   料金を載せない」）、よくある質問は日本語の質問を英語にした物（shared/photography-inquiry.ts）。紹介の文は行ごとに
  *   言葉を見分け、日本語・英語・繁體中文の段に分ける（languageBlocks）。
  */
 import { isPortfolioKitSubject } from "./contact-defaults";
@@ -28,7 +29,7 @@ import { FILM_OTHER_SECTION, filmFrames, isFilmPhoto } from "./film";
 import { orientedDimensions } from "./image-url";
 import { monthlyReviewSubject } from "./monthly-review-inquiry";
 import { photoAltText, photoAltTextEn, type AltTextPhoto } from "./photo-alt";
-import { photographyInquiryFor } from "./photography-inquiry";
+import { PHOTOGRAPHY_QUESTIONS_EN, photographyInquiryFor } from "./photography-inquiry";
 import { profilePhotoLayout } from "./profile-photo";
 import { PUBLIC_EN_CONTENT_KEYS } from "./public-english";
 import { isServiceOwnerSite } from "./service-visibility";
@@ -287,6 +288,20 @@ function latinOnly(value: string): string {
     .join("\n\n");
 }
 
+/**
+ * 英語の文の、欧字に挟まれたまっすぐな「'」を組版の「’」にする（2026-12-12）。管理画面で打った英語（「You're」
+ * 「aren't」）だけがまっすぐで、本の決まった言葉（shared/volume-copy.ts）とよくある質問の「’」と同じ頁に混ざっていた。
+ * 本に出すときだけ替え、設定の文は変えない。頭の「'」（「'90s」）と「"」は替えない。
+ */
+function curlyApostrophes(value: string): string {
+  return value.replace(/([A-Za-z])'(?=[A-Za-z])/g, "$1’");
+}
+
+/** 英語の本に出す英語の欄の文（漢字・かなの行を外し、「'」を「’」に）。 */
+function englishText(value: string): string {
+  return curlyApostrophes(latinOnly(value));
+}
+
 const KANA_TEXT = /[\u3040-\u30ff]/;
 const CJK_CHAR = /[\p{Script=Han}\u3040-\u30ff]/gu;
 const LATIN_CHAR = /[A-Za-z]/g;
@@ -343,8 +358,9 @@ function profileOf(settings: SettingsLike, lang: VolumeLang): VolumeProfile {
       : // 英語の紹介が無いサイトは、日本語の紹介のうち日本語でない段（英語・繁體中文）だけを出す。
         languageBlocks(text(settings, "profileBio"), "ja").filter((block) => block.lang !== "ja")
     : languageBlocks(text(settings, "profileBio"), "ja");
-  // 本の言葉の段を先に。ほかの言葉の段は、書いた順のままそのあとに。
-  const ordered = [...blocks.filter((block) => block.lang === lang), ...blocks.filter((block) => block.lang !== lang)];
+  // 本の言葉の段を先に。ほかの言葉の段は、書いた順のままそのあとに。英語の段の「'」は「’」に。
+  const typeset = blocks.map((block) => (block.lang === "en" ? { ...block, lines: block.lines.map(curlyApostrophes) } : block));
+  const ordered = [...typeset.filter((block) => block.lang === lang), ...typeset.filter((block) => block.lang !== lang)];
   const links: VolumeLink[] = [];
   for (const [urlKey, labelKey, fallback] of [
     ["profileInstagram", "snsLabelInstagram", "Instagram"],
@@ -660,18 +676,18 @@ function askOf(
     // 代替文の作品名は、その写真が入っている作品（「撮影のご依頼」という作品は無い）。
     volumePhoto(photo, { photographerName, seriesName: shelves.find((shelf) => inShelf(photo, shelf.id))?.title ?? null, lang }),
   );
-  // 英語の本は、英語で書いた案だけを出す（今までの英語の依頼のページと同じ。日本語の案は訳さずに出さない）。
-  const plans = (input.plans ?? [])
-    .map(planOf)
-    .filter((plan): plan is VolumePlan => !!plan)
-    .filter((plan) => !en || !CJK_TEXT.test([plan.title, plan.price, plan.description, plan.note, ...plan.points].join("\n")));
+  // 英語の本には料金を載せない（2026-12-12、オーナー「英語版には料金を載せない」）。英語で書いた案があっても出さない。
+  // 値段の代わりに、よくある質問の3つめで見積もりの頼み方を伝える。
+  const plans = en ? [] : (input.plans ?? []).map(planOf).filter((plan): plan is VolumePlan => !!plan);
   const owner = isServiceOwnerSite(siteUrl || undefined, undefined);
-  // 撮影の相談の案内（頭の文・よくある質問）は日本語だけ（shared/photography-inquiry.ts）。
+  // 撮影の相談の案内（頭の文・よくある質問）は shared/photography-inquiry.ts。英語の本は、よくある質問だけ英語にした物を出し、
+  // 頭の文は管理画面の英語の欄（contactIntroEn）を使う。どちらも持ち主のサイトだけ。
   const inquiry = en ? null : photographyInquiryFor(siteUrl || undefined);
-  const flowText = en ? latinOnly(text(settings, "contactFlowEn")) : text(settings, "contactFlow");
-  const areas = en ? latinOnly(text(settings, "contactAreasEn")) || englishAreas(text(settings, "contactAreas")) : text(settings, "contactAreas");
+  const faq: ReadonlyArray<{ q: string; a: string }> = en ? (owner ? PHOTOGRAPHY_QUESTIONS_EN : []) : (inquiry?.questions ?? []);
+  const flowText = en ? englishText(text(settings, "contactFlowEn")) : text(settings, "contactFlow");
+  const areas = en ? englishText(text(settings, "contactAreasEn")) || englishAreas(text(settings, "contactAreas")) : text(settings, "contactAreas");
   const intro = en
-    ? latinOnly(text(settings, "contactIntroEn")) || words.askIntro
+    ? englishText(text(settings, "contactIntroEn")) || words.askIntro
     : inquiry
       ? // 公開サイトはフォームの下にこの一文を置くが、本では章の頭に置き、フォームは章の終わりにある。
         inquiry.intro.replace("このフォームから", "下のフォームから")
@@ -697,7 +713,7 @@ function askOf(
     areas,
     flow: flowSteps(flowText),
     flowText,
-    faq: inquiry ? inquiry.questions.map(({ q, a }) => ({ q, a })) : [],
+    faq: faq.map(({ q, a }) => ({ q, a })),
     cases: chapters
       .filter((chapter) => chapter.kind === "work")
       .map((chapter) => ({ title: chapter.title, path: chapter.path, count: chapter.count })),
@@ -707,10 +723,10 @@ function askOf(
           email: usableContactEmail(settings?.contactEmail),
           siteUrl,
           subjects: askSubjects(settings?.contactSubjectOptions, lang),
-          note: en ? latinOnly(text(settings, "contactNoteEn")) || words.askNote : text(settings, "contactNote"),
+          note: en ? englishText(text(settings, "contactNoteEn")) || words.askNote : text(settings, "contactNote"),
           english: en ? "" : text(settings, "contactEnglishNote"),
-          sent: (en ? latinOnly(text(settings, "contactSentMessage")) : text(settings, "contactSentMessage")) || words.sent,
-          error: (en ? latinOnly(text(settings, "contactErrorMessage")) : text(settings, "contactErrorMessage")) || words.error,
+          sent: (en ? englishText(text(settings, "contactSentMessage")) : text(settings, "contactSentMessage")) || words.sent,
+          error: (en ? englishText(text(settings, "contactErrorMessage")) : text(settings, "contactErrorMessage")) || words.error,
         }
       : null,
     tokyo: owner,

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { PHOTOGRAPHY_INQUIRY } from "./photography-inquiry";
 import {
   askSubjects,
   buildVolumeBook,
@@ -575,7 +576,7 @@ describe("英語の本", () => {
     contactIntro: "お気軽にご連絡ください。",
     contactIntroEn: "For shoot requests, interviews, or collaborations, feel free to get in touch.",
     contactNote: "2〜3日以内にお返事しています。",
-    contactNoteEn: "I usually reply within 2–3 days.",
+    contactNoteEn: "You're welcome to write. I usually reply within 2–3 days.",
     contactEnglishNote: "English inquiries welcome.",
     contactSubjectOptions: "Shooting,Press / Media,Collaboration,テンプレートについて,Other",
     contactSentMessage: "お送りいただきありがとうございます。",
@@ -636,14 +637,40 @@ describe("英語の本", () => {
     expect(book.profile.askHref).toBe("/en/contact");
   });
 
-  test("撮影のご依頼：住所と題、頭の文は英語の欄。料金とよくある質問は英語の欄が無いので出さない", () => {
+  test("撮影のご依頼：住所と題、頭の文は英語の欄。料金は載せない（英語で書いた案があっても）", () => {
     expect(ask.path).toBe("/en/contact");
     expect(ask.title).toBe("Commissions");
     expect(ask.text).toBe("For shoot requests, interviews, or collaborations, feel free to get in touch.");
     expect(ask.plans).toEqual([]);
-    expect(ask.faq).toEqual([]);
     expect(ask.meta).toEqual(["Tokyo / Fukuoka / Taipei"]);
     expect(ask.tokyo).toBe(true);
+    const authored = buildVolumeBook({
+      settings,
+      series,
+      works,
+      photos,
+      hero: [],
+      exhibitions,
+      plans: [{ title: "Portrait", price: "¥10,000", features: "60 minutes" }],
+      lang: "en",
+    }).ask!;
+    expect(authored.plans).toEqual([]);
+    expect(authored.meta).toEqual(["Tokyo / Fukuoka / Taipei"]);
+  });
+
+  test("よくある質問は、日本語の質問を英語にした物（同じ数、日本語の字を含まない）。持ち主のサイトだけ", () => {
+    expect(ask.faq).toHaveLength(PHOTOGRAPHY_INQUIRY.questions.length);
+    expect(ask.faq.every(({ q, a }) => q && a && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(q + a))).toBe(true);
+    const other = buildVolumeBook({
+      settings: { ...settings, siteUrl: "https://someone.example" },
+      series,
+      works,
+      photos,
+      hero: [],
+      exhibitions,
+      lang: "en",
+    }).ask!;
+    expect(other.faq).toEqual([]);
   });
 
   test("地域は英語の欄、無ければ日本語の欄の地名から。流れは英語の欄を段に分ける", () => {
@@ -671,7 +698,8 @@ describe("英語の本", () => {
       email: "hello@example.com",
       siteUrl: "https://akieguchi.com",
       subjects: ["Shooting", "Press / Media", "Collaboration", "Other"],
-      note: "I usually reply within 2–3 days.",
+      // 管理画面で打ったまっすぐな「'」は、本では組版の「’」で出す。
+      note: "You’re welcome to write. I usually reply within 2–3 days.",
       english: "",
       sent: "Thank you. Your message has been sent.",
       error: "Your message couldn’t be sent. Please try again.",
@@ -692,21 +720,6 @@ describe("英語の本", () => {
     expect(bare.form?.note).toBe("You are welcome to write even if the details are still taking shape.");
     expect(bare.flow).toEqual([]);
     expect(bare.flowText).toBe("");
-  });
-
-  test("英語で書いた料金の案は出す", () => {
-    const priced = buildVolumeBook({
-      settings,
-      series,
-      works,
-      photos,
-      hero: [],
-      exhibitions,
-      plans: [...plans, { title: "Portrait session", price: "¥10,000", features: "60 minutes\n20 images" }],
-      lang: "en",
-    }).ask!;
-    expect(priced.plans.map((plan) => plan.title)).toEqual(["Portrait session"]);
-    expect(priced.meta).toEqual(["Portrait session ¥10,000"]);
   });
 
   test("住所から英語の本のどこを開くか", () => {

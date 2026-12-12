@@ -935,11 +935,13 @@ function FrameView({ serial, notFound }: { serial: string; notFound: React.React
         </figure>
         <div className="of-frame-text">
           {f.status === "home" ? (
-            <p>{f.secret ? "シークレット。中身は、出た人だけが見られます。" : "このコマは、まだ箱の中にあります。"}</p>
+            <p>
+              <JaPhrases>{f.secret ? "シークレット。中身は、出た人だけが見られます。" : "このコマは、まだ箱の中にあります。"}</JaPhrases>
+            </p>
           ) : (
             <>
               <p className="of-one">
-                このコマをお売りするのは、この一枚だけです。
+                <JaPhrases>このコマをお売りするのは、この一枚だけです。</JaPhrases>
                 <span className="of-en">The only print of this frame for sale.</span>
               </p>
               {f.status === "lit" ? (

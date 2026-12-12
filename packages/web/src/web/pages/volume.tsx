@@ -3,17 +3,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { sortPhotosBySetting } from "../lib/photo-sort";
 import { fetchSeriesDetail, seriesDetailQueryKey } from "../hooks/useSeriesDetail";
+import { usePageLanguage } from "../hooks/usePageLanguage";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { sendAnalyticsEvent } from "../lib/analytics";
 import { exhibitionEntryPhotos, publicExhibitions } from "../../shared/exhibitions";
 import {
   buildVolumeBook,
+  volumeLangOf,
   volumePhoto,
   volumeRoute,
   type VolumeChapter,
   type VolumePhoto,
   type VolumeSourcePhoto,
 } from "../../shared/volume";
+import { VOLUME_COPY } from "../../shared/volume-copy";
 import {
   startVolume,
   volumeLargeUrl,
@@ -33,6 +36,7 @@ const PAPER: CSSProperties = { position: "fixed", inset: 0, zIndex: 10, backgrou
  * ここは中身を揃えて箱を渡すだけ。本の画面と動きは components/volume/volume-controller.ts。
  * 住所が変わったら route() で本の中を開き直す（表紙は開いたまま、作品・Film を重ねる）。
  * 知らない作品の住所なら、今までの形（children、「見つかりませんでした」）に任せる。
+ * 住所の頭が `/en` なら英語の本（2026-12-12）。言葉が変わると本を組み直し、controller を始め直す。
  */
 export default function VolumePage({ path, children }: { path: string; children: ReactNode }) {
   const [, navigate] = useLocation();
@@ -46,6 +50,8 @@ export default function VolumePage({ path, children }: { path: string; children:
   // 料金は読めなくても本は開く（料金の段を出さないだけ）。
   const pricingQ = useQuery(volumeQueries.pricing);
   const search = useSearch();
+  const lang = volumeLangOf(path);
+  usePageLanguage(lang);
 
   // 表紙の写真は、ほかの中身を待たずに読み始める（届いたら本の表紙と同じ住所で使われる）。
   const heroFirst = (heroQ.data?.heroPhotos?.[0] ?? null) as VolumeSourcePhoto | null;
@@ -88,22 +94,27 @@ export default function VolumePage({ path, children }: { path: string; children:
       hero: (heroQ.data?.heroPhotos ?? []) as VolumeSourcePhoto[],
       exhibitions,
       plans: pricingQ.data?.plans ?? [],
+      lang,
     });
-  }, [settled, settingsQ.data, photosQ.data, seriesQ.data, worksQ.data, heroQ.data, pricingQ.data]);
+  }, [settled, settingsQ.data, photosQ.data, seriesQ.data, worksQ.data, heroQ.data, pricingQ.data, lang]);
 
   // 中身が同じなら、取り寄せ直しても始め直さない（読んでいる場所がそのまま残る）。
   const signature = useMemo(() => (book ? JSON.stringify(book) : ""), [book]);
   const route = book ? volumeRoute(path, book.chapters, book.ask, search ? `?${search}` : "") : null;
   // 知らない住所へ移ったら本を片付け（今までの形のページが動くように）、戻ったら開き直す。
   const routeKnown = !!route;
+  // 英語の本は英語だけの題（「Film | Aki Eguchi」、表紙は「Aki Eguchi」。shared/site-title.ts）。
   usePageTitle(
     route?.view === "work"
       ? route.chapter.title
       : route?.view === "film"
         ? "Film"
         : route?.view === "home" && route.anchor === "info"
-          ? "Info"
+          ? lang === "en"
+            ? "About"
+            : "Info"
           : undefined,
+    lang === "en",
   );
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -119,7 +130,8 @@ export default function VolumePage({ path, children }: { path: string; children:
     const node = rootRef.current;
     const current = bookRef.current;
     if (!node || !current) return;
-    const photographerName = current.name;
+    // 代替文の撮影者は本の言葉の名前（shared/volume.ts の buildVolumeBook と同じ）。
+    const photographerName = current.lang === "en" ? current.nameEn || current.name : current.name;
     const photosOf = async (chapter: VolumeChapter): Promise<VolumePhoto[]> => {
       if (chapter.photos) return chapter.photos;
       const detail = await queryClient.fetchQuery({
@@ -129,7 +141,7 @@ export default function VolumePage({ path, children }: { path: string; children:
       });
       if (!detail) throw new Error("not found");
       return detail.photos.map((photo) =>
-        volumePhoto(photo as VolumeSourcePhoto, { photographerName, seriesName: chapter.title }),
+        volumePhoto(photo as VolumeSourcePhoto, { photographerName, seriesName: chapter.title, lang: current.lang }),
       );
     };
     const controller = startVolume(
@@ -146,7 +158,7 @@ export default function VolumePage({ path, children }: { path: string; children:
         },
         track: (name) => {
           try {
-            sendAnalyticsEvent(name, { language: "ja" });
+            sendAnalyticsEvent(name, { language: current.lang });
           } catch {
             // 計測が止まっていても、相談は止めない。
           }
@@ -170,7 +182,7 @@ export default function VolumePage({ path, children }: { path: string; children:
     <div ref={rootRef} style={PAPER}>
       {failed && !book ? (
         <div style={{ padding: "30vh 24px 0", textAlign: "center", color: "#2a2a28", fontFamily: "serif" }} role="alert">
-          <p>写真を読み込めませんでした。</p>
+          <p>{VOLUME_COPY[lang].loadFailed}</p>
           <button
             type="button"
             style={{ marginTop: 12, borderBottom: "1px solid currentColor", background: "none" }}
@@ -181,7 +193,7 @@ export default function VolumePage({ path, children }: { path: string; children:
               void worksQ.refetch();
             }}
           >
-            もう一度読み込む
+            {VOLUME_COPY[lang].reload}
           </button>
         </div>
       ) : null}

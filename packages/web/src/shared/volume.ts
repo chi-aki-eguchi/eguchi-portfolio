@@ -6,7 +6,7 @@
  * 見える（web/lib/volume-preview.ts）。ほかの人が見る公開サイトは今までのまま。
  *
  * ここは API の中身から本の中身を組む計算だけを置く。画面は web/pages/volume.tsx、
- * 動きは web/components/volume/volume-controller.ts。
+ * 動きは web/components/volume/volume-controller.ts、画面の決まった言葉は shared/volume-copy.ts。
  *
  * - 作品の章は、管理画面のシリーズの順（シリーズと仕事を sortOrder で混ぜる）。そのあとに公開中の展示。
  * - 本の表紙は、管理画面「ページの写真 → 表紙」で選んだ先頭の1枚。選んでいなければ最初の章の表紙。
@@ -16,20 +16,33 @@
  * - 撮影のご依頼（`/contact`）は、Film のあと・奥付の前の見開きから開く（2026-12-11 夜、オーナー「全体の構成とかは？」に
  *   「撮影のご依頼を本の一章にする」と答えた）。作例は Portrait と同じ写真（選んだ写真、無ければ分類が人物の写真）、
  *   料金・地域・流れ・よくある質問・相談の送り先は、今までの依頼のページ（web/pages/contact.tsx）と同じ設定から読む。
+ * - 英語の本（2026-12-12、完成までの順の二）。住所は頭に `/en`（shared/volume-path.ts）。英語の欄
+ *   （profileBioEn・contactIntroEn など）を読み、英語の欄が無い文は訳さない：作品・展示の題と詩は原題のまま、
+ *   料金とよくある質問は英語の欄が無いので出さない（今までの英語の依頼のページと同じ）。紹介の文は行ごとに
+ *   言葉を見分け、日本語・英語・繁體中文の段に分ける（languageBlocks）。
  */
 import { isPortfolioKitSubject } from "./contact-defaults";
 import { usableContactEmail, usableContactEndpoint } from "./contact-settings";
 import { developListPhotos } from "./develop-structure";
-import { filmFrames, isFilmPhoto } from "./film";
+import { FILM_OTHER_SECTION, filmFrames, isFilmPhoto } from "./film";
 import { orientedDimensions } from "./image-url";
 import { monthlyReviewSubject } from "./monthly-review-inquiry";
-import { photoAltText, type AltTextPhoto } from "./photo-alt";
+import { photoAltText, photoAltTextEn, type AltTextPhoto } from "./photo-alt";
 import { photographyInquiryFor } from "./photography-inquiry";
 import { profilePhotoLayout } from "./profile-photo";
+import { PUBLIC_EN_CONTENT_KEYS } from "./public-english";
 import { isServiceOwnerSite } from "./service-visibility";
-import { VOLUME_CHAPTER_PATH, isVolumePath, tidyVolumePath } from "./volume-path";
+import { VOLUME_COPY, VOLUME_DEFAULTS, kanjiNumber } from "./volume-copy";
+import {
+  VOLUME_CHAPTER_PATH,
+  baseVolumePath,
+  isVolumePath,
+  volumeLangOf,
+  volumePathFor,
+  type VolumeLang,
+} from "./volume-path";
 
-export { isVolumePath };
+export { isVolumePath, kanjiNumber, volumeLangOf, volumePathFor, type VolumeLang };
 
 export const VOLUME_DESIGN = "volume" as const;
 
@@ -89,7 +102,7 @@ export type VolumeChapterKind = "series" | "work" | "exhibition" | "ask";
 export type VolumeChapter = {
   kind: VolumeChapterKind;
   slug: string;
-  /** 章のページの住所（今までのサイトと同じ住所。名刺・QR から来た人もそのまま開ける）。 */
+  /** 章のページの住所（今までのサイトと同じ住所。名刺・QR から来た人もそのまま開ける）。英語の本は頭に `/en`。 */
   path: string;
   title: string;
   /** 夜の地で見せる章（展示）。 */
@@ -108,8 +121,15 @@ export type VolumeFilmSection = { label: string; frames: VolumePhoto[] };
 
 export type VolumeLink = { label: string; href: string };
 
+/** 文の言葉（紹介の文は日本語・英語のほかに繁體中文の段がある）。 */
+export type VolumeTextLang = "ja" | "en" | "zh-Hant";
+
+/** 紹介の文の一つの言葉の段。 */
+export type VolumeTextBlock = { lang: VolumeTextLang; lines: string[] };
+
 export type VolumeProfile = {
-  lines: string[];
+  /** 紹介の文を言葉ごとに分けた段。本の言葉の段が先、ほかの言葉の段がそのあと（2026-12-12）。 */
+  blocks: VolumeTextBlock[];
   /** 奥付に置くプロフィールの写真（設定の profilePhotoUrl）。「写真を出さない」（profileLayout = quiet）なら null。 */
   photo: string | null;
   links: VolumeLink[];
@@ -139,6 +159,7 @@ export type VolumeAskForm = {
   siteUrl: string;
   subjects: string[];
   note: string;
+  /** 日本語の本の「English inquiries welcome.」（英語の本へのリンク）。英語の本では空。 */
   english: string;
   sent: string;
   error: string;
@@ -161,6 +182,15 @@ export type VolumeAsk = VolumeChapter & {
 };
 
 export type VolumeBook = {
+  /** 本の言葉（住所で決まる）。 */
+  lang: VolumeLang;
+  /**
+   * もう一方の言葉の本へ移るリンクを出すか。英語の文を一つも入れていないサイトには出さない
+   * （公開サイトのヘッダーの JP | EN と同じ決まり。shared/public-english.ts）。
+   */
+  bilingual: boolean;
+  /** 本の中の住所（英語の本は `/en`・`/en/about`・`/en/film`）。 */
+  paths: { home: string; info: string; film: string };
   name: string;
   nameEn: string;
   lead: VolumePhoto | null;
@@ -174,51 +204,24 @@ export type VolumeBook = {
 
 type SettingsLike = Record<string, unknown> | null | undefined;
 
-const KANJI_DIGITS = "〇一二三四五六七八九";
-
-function kanjiUnder10000(n: number): string {
-  let out = "";
-  let rest = n;
-  for (const [size, mark] of [
-    [1000, "千"],
-    [100, "百"],
-    [10, "十"],
-  ] as const) {
-    const digit = Math.floor(rest / size);
-    rest %= size;
-    if (digit) out += (digit === 1 ? "" : KANJI_DIGITS[digit]) + mark;
-  }
-  return rest ? out + KANJI_DIGITS[rest] : out;
-}
-
-/**
- * 縦組みの中の数（章の番号・目次の枚数）。位取りで読む漢数字にする（「53」→「五十三」、「309」→「三百九」）。
- * 一字ずつの「五三」は年号の書き方で、枚数には使わない（2026-12-11、オーナー「日本語が不自然」）。
- * 横組みの添え書きの数は算用数字のまま（「53枚」）。
- */
-export function kanjiNumber(value: number): string {
-  if (!Number.isFinite(value) || value < 0) return "";
-  const n = Math.floor(value);
-  if (n === 0) return "〇";
-  const man = Math.floor(n / 10000);
-  const rest = n % 10000;
-  return (man ? `${kanjiUnder10000(man)}万` : "") + (rest ? kanjiUnder10000(rest) : "");
-}
-
 /** 英字だけの題（字の組み方を変える）。 */
 export function isLatinTitle(title: string): boolean {
   return /^[\x20-\x7e]+$/.test(title);
 }
+
+/** 漢字・かなを含むか。 */
+const CJK_TEXT = /[\p{Script=Han}\u3040-\u30ff]/u;
 
 /** 大きさの分からない写真は、縦の 4:5 として置く。 */
 const FALLBACK_SIZE = { w: 2560, h: 3200 };
 
 export function volumePhoto(
   photo: VolumeSourcePhoto,
-  context: { photographerName?: string | null; seriesName?: string | null } = {},
+  context: { photographerName?: string | null; seriesName?: string | null; lang?: VolumeLang } = {},
 ): VolumePhoto {
   const size = orientedDimensions(photo.width, photo.height, photo.rotationDeg);
   const known = !!size.width && !!size.height;
+  const { lang, ...altContext } = context;
   return {
     id: photo.id,
     w: known ? size.width! : FALLBACK_SIZE.w,
@@ -227,7 +230,7 @@ export function volumePhoto(
     thumbUrl: photo.thumbUrl ?? null,
     mediumUrl: photo.mediumUrl ?? null,
     rotationDeg: photo.rotationDeg ?? null,
-    alt: photoAltText(photo, context),
+    alt: lang === "en" ? photoAltTextEn(photo, altContext) : photoAltText(photo, altContext),
   };
 }
 
@@ -269,11 +272,79 @@ const text = (settings: SettingsLike, key: string): string => {
   return typeof value === "string" ? value.trim() : "";
 };
 
-function profileOf(settings: SettingsLike): VolumeProfile {
-  const lines = text(settings, "profileBio")
+/** 英語の欄から、漢字・かなの行を外す（今までの英語の依頼のページ web/pages/contact.tsx の englishOnly と同じ決まり）。 */
+function latinOnly(value: string): string {
+  return value
+    .split(/\n{2,}/)
+    .map((paragraph) =>
+      paragraph
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !CJK_TEXT.test(line))
+        .join("\n"),
+    )
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+const KANA_TEXT = /[\u3040-\u30ff]/;
+const CJK_CHAR = /[\p{Script=Han}\u3040-\u30ff]/gu;
+const LATIN_CHAR = /[A-Za-z]/g;
+/**
+ * 繁體中文にだけ使う字と、中国語の句読点（，；）。日本語の文には出ない（日本語は「学」「芸」「歳」、句読点は「、」）。
+ * 「個」「時間」のように日本語でも使う字は入れない。
+ */
+const ZH_HANT_MARK = /[，；們這裡麼嗎呢吧啊沒從對與樣關歡經發號國會實臺灣歲來數寫攝藝學讀說]/;
+
+/**
+ * 一行の言葉。欧字が漢字・かなの倍以上なら英語、かながあれば日本語、繁體中文の字があれば繁體中文。
+ * 漢字だけで決められない行（「日本大学芸術学部写真学科在学中。」）は null（前後の行と同じ言葉にする）。
+ */
+export function lineLang(line: string): VolumeTextLang | null {
+  const latin = line.match(LATIN_CHAR)?.length ?? 0;
+  const cjk = line.match(CJK_CHAR)?.length ?? 0;
+  if (latin > 0 && latin >= cjk * 2) return "en";
+  if (cjk === 0) return null;
+  if (KANA_TEXT.test(line)) return "ja";
+  if (ZH_HANT_MARK.test(line)) return "zh-Hant";
+  return null;
+}
+
+/**
+ * 文を言葉ごとの段に分ける（2026-12-12）。設定の紹介（profileBio）は日本語の3行のすぐあとに繁體中文の3行が
+ * 続いていて、本では一つの段に混ざって見えた。行ごとに言葉を見分け、続く同じ言葉の行を一つの段にまとめる。
+ * 見分けられない行は前の行の言葉（頭の行なら、あとで最初に見分けられた言葉。どれも無ければ fallback）。
+ */
+export function languageBlocks(value: string, fallback: VolumeTextLang): VolumeTextBlock[] {
+  const lines = value
     .split(/\n+/)
     .map((line) => line.trim())
     .filter(Boolean);
+  const found = lines.map(lineLang);
+  const firstKnown = found.find((lang): lang is VolumeTextLang => !!lang) ?? fallback;
+  const blocks: VolumeTextBlock[] = [];
+  let previous: VolumeTextLang | null = null;
+  lines.forEach((line, i) => {
+    const lang: VolumeTextLang = found[i] ?? previous ?? firstKnown;
+    previous = lang;
+    const last = blocks[blocks.length - 1];
+    if (last && last.lang === lang) last.lines.push(line);
+    else blocks.push({ lang, lines: [line] });
+  });
+  return blocks;
+}
+
+function profileOf(settings: SettingsLike, lang: VolumeLang): VolumeProfile {
+  const en = lang === "en";
+  const bioEn = text(settings, "profileBioEn");
+  const blocks = en
+    ? bioEn
+      ? languageBlocks(bioEn, "en")
+      : // 英語の紹介が無いサイトは、日本語の紹介のうち日本語でない段（英語・繁體中文）だけを出す。
+        languageBlocks(text(settings, "profileBio"), "ja").filter((block) => block.lang !== "ja")
+    : languageBlocks(text(settings, "profileBio"), "ja");
+  // 本の言葉の段を先に。ほかの言葉の段は、書いた順のままそのあとに。
+  const ordered = [...blocks.filter((block) => block.lang === lang), ...blocks.filter((block) => block.lang !== lang)];
   const links: VolumeLink[] = [];
   for (const [urlKey, labelKey, fallback] of [
     ["profileInstagram", "snsLabelInstagram", "Instagram"],
@@ -284,21 +355,31 @@ function profileOf(settings: SettingsLike): VolumeProfile {
     if (/^https?:\/\//.test(href)) links.push({ label: text(settings, labelKey) || fallback, href });
   }
   // 地域・流れは撮影のご依頼の頁に移した（2026-12-11 夜）。奥付には一行だけ残し、頁へのリンクを置く。
-  const ask = [text(settings, "homeCtaText")].filter(Boolean);
+  // 依頼の一文（homeCtaText）は日本語の欄しか無いので、英語の本は今までの英語のプロフィールと同じ一文にする。
+  const lead = text(settings, "homeCtaText");
+  const ask = en ? [VOLUME_DEFAULTS.en.askLead] : [lead].filter(Boolean);
   const photo = text(settings, "profilePhotoUrl");
   return {
-    lines,
+    blocks: ordered,
     photo: photo && profilePhotoLayout(text(settings, "profileLayout")) !== "quiet" ? photo : null,
     links,
-    askTitle: text(settings, "homeCtaTitle") || "撮影のご依頼",
+    askTitle: askTitleOf(settings, lang),
     ask,
-    askHref: "/contact",
+    askHref: volumePathFor("/contact", lang),
   };
+}
+
+/** 撮影のご依頼の題。英語の本は、設定の題が欧字だけのときだけ使う（日本語の題を英語の本に出さない）。 */
+function askTitleOf(settings: SettingsLike, lang: VolumeLang): string {
+  const own = text(settings, "homeCtaTitle");
+  if (lang === "en") return own && !CJK_TEXT.test(own) ? own : VOLUME_DEFAULTS.en.askTitle;
+  return own || VOLUME_DEFAULTS.ja.askTitle;
 }
 
 /**
  * 流れの文を段に分ける（「ご相談 → 日程と場所のすり合わせ → 撮影 → 1週間でデータ納品、という流れです。」→ 4段）。
- * 矢印で2段以上に分けられないときは空（文のまま出す）。
+ * 英語の文も同じ（「The usual flow: initial consultation → … → final images delivered within one week.」→ 4段。
+ * 頭の「The usual flow:」を外し、段の頭を大文字にする）。矢印で2段以上に分けられないときは空（文のまま出す）。
  */
 export function flowSteps(value: string): string[] {
   const parts = value
@@ -306,44 +387,134 @@ export function flowSteps(value: string): string[] {
     .map((part) => part.trim())
     .filter(Boolean);
   if (parts.length < 2) return [];
+  parts[0] = parts[0]!.replace(/^[^:：]{1,40}[:：]\s*/, "");
   const last = parts.length - 1;
   parts[last] = parts[last]!.replace(/[、,，]?\s*(?:という|の)流れです。?$/, "").replace(/[。.]$/, "").trim();
-  return parts.filter(Boolean);
+  return parts.map((part) => part.replace(/^[a-z]/, (c) => c.toUpperCase())).filter(Boolean);
 }
 
-/** 相談の用件。サイト制作（Portfolio Kit）と月々点検の用件は外し、英語の名前は日本語にする。 */
-const SUBJECT_JA: Record<string, string> = {
-  Shooting: "撮影",
-  撮影依頼: "撮影",
-  "Press / Media": "取材",
-  Collaboration: "コラボレーション",
-  Other: "その他",
+/** 相談の用件。サイト制作（Portfolio Kit）と月々点検の用件は外し、名前は本の言葉にそろえる。 */
+const SUBJECT_NAMES: Record<VolumeLang, Record<string, string>> = {
+  ja: {
+    Shooting: "撮影",
+    撮影依頼: "撮影",
+    "Press / Media": "取材",
+    Collaboration: "コラボレーション",
+    Other: "その他",
+  },
+  // 今までの英語の依頼のページ（web/pages/contact.tsx の EN_SUBJECT_TRANSLATIONS）と同じ名前。
+  en: {
+    撮影: "Shooting",
+    撮影依頼: "Shooting",
+    取材: "Press / Media",
+    コラボレーション: "Collaboration",
+    その他: "Other",
+  },
 };
-const DEFAULT_SUBJECTS = ["撮影", "取材", "コラボレーション", "その他"];
-export function askSubjects(value: unknown): string[] {
-  const raw = typeof value === "string" && value.trim() ? value.split(",") : DEFAULT_SUBJECTS;
+export function askSubjects(value: unknown, lang: VolumeLang = "ja"): string[] {
+  const fallback = VOLUME_DEFAULTS[lang].subjects;
+  const raw = typeof value === "string" && value.trim() ? value.split(",") : fallback;
   const skip = new Set([monthlyReviewSubject("ja"), monthlyReviewSubject("en")]);
+  const names = SUBJECT_NAMES[lang];
   const out = [
     ...new Set(
       raw
         .map((option) => option.trim())
         .filter((option) => option && !isPortfolioKitSubject(option) && !skip.has(option))
-        .map((option) => SUBJECT_JA[option] ?? option),
+        .map((option) => names[option] ?? option)
+        // 英語の本では、訳の無い日本語の用件を出さない。
+        .filter((option) => lang === "ja" || !CJK_TEXT.test(option)),
     ),
   ];
-  return out.length ? out : DEFAULT_SUBJECTS;
+  return out.length ? out : [...fallback];
 }
 
 /** 相談のフォームの確かめ（今までの Contact と同じ決まり）。足りない欄ごとの文を返す。 */
-export function inquiryErrors(fields: { get(name: string): unknown }): Partial<Record<"name" | "email" | "message", string>> {
+export function inquiryErrors(
+  fields: { get(name: string): unknown },
+  lang: VolumeLang = "ja",
+): Partial<Record<"name" | "email" | "message", string>> {
+  const words = VOLUME_DEFAULTS[lang].errors;
   const value = (name: string) => String(fields.get(name) ?? "").trim();
   const errors: Partial<Record<"name" | "email" | "message", string>> = {};
-  if (!value("name")) errors.name = "お名前を入力してください。";
+  if (!value("name")) errors.name = words.name;
   const email = value("email");
-  if (!email) errors.email = "メールアドレスを入力してください。";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "メールアドレスの形式をご確認ください。";
-  if (!value("message")) errors.message = "ご相談の内容を入力してください。";
+  if (!email) errors.email = words.email;
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = words.emailFormat;
+  if (!value("message")) errors.message = words.message;
   return errors;
+}
+
+/** 英語の本で、日本語の文の中の地名だけを英語にする。訳の分かっている地名だけ。 */
+const PLACE_NAMES: ReadonlyArray<readonly [string, string]> = [
+  ["東京", "Tokyo"],
+  ["京都", "Kyoto"],
+  ["大阪", "Osaka"],
+  ["福岡", "Fukuoka"],
+  ["台北", "Taipei"],
+  ["臺北", "Taipei"],
+];
+/** 地名を英語にして、漢字・かなが残らなければその形に（「Still,life 東京」→「Still,life Tokyo」）。残るなら原文のまま（「京都にて」）。 */
+function englishPlaces(value: string): string {
+  const out = PLACE_NAMES.reduce((text, [ja, en]) => text.split(ja).join(en), value);
+  return CJK_TEXT.test(out) ? value : out;
+}
+
+/** 依頼の地域を英語の本の書き方に（今までの英語の依頼のページの englishAreasFrom と同じ。「Tokyo / Fukuoka / Taipei」）。 */
+function englishAreas(value: string): string {
+  const own = latinOnly(value);
+  if (own) return own;
+  return PLACE_NAMES.map(([ja, en]) => ({ en, at: value.indexOf(ja) }))
+    .filter(({ at }) => at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .map(({ en }) => en)
+    .filter((en, i, all) => all.indexOf(en) === i)
+    .join(" / ");
+}
+
+const MONTHS_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+/** 会期の日付（「2026年11月1日〜3日」「11月30日（土）〜12月2日（月）」）。年は無くてもよい。 */
+const JA_DATE_RANGE =
+  /(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*[（(][^）)]{1,3}[）)])?(?:\s*[〜~～\-–—]\s*(?:(\d{4})\s*年\s*)?(?:(\d{1,2})\s*月\s*)?(\d{1,2})\s*日(?:\s*[（(][^）)]{1,3}[）)])?)?/;
+
+type Day = { y: number | null; m: number; d: number };
+const dayText = (day: Day, withMonth: boolean, withYear: boolean) =>
+  [day.d, withMonth ? MONTHS_EN[day.m - 1] : null, withYear && day.y ? day.y : null].filter((part) => part != null).join(" ");
+
+/**
+ * 展示の会期を英語の本の書き方にする（「日藝祭 2026年11月1日〜3日」→「日藝祭, 1–3 November 2026」）。
+ * 日付と分かっている地名（東京など）だけを英語にし、催しの名前は訳さずに原文のまま残す。
+ * 日付が読めなければ、地名だけを英語にして返す。
+ */
+export function englishDates(value: string): string {
+  const source = value.trim();
+  const match = source.match(JA_DATE_RANGE);
+  if (!match || match.index === undefined) return englishPlaces(source);
+  const [whole, y1, m1, d1, y2, m2, d2] = match;
+  const start: Day = { y: y1 ? Number(y1) : null, m: Number(m1), d: Number(d1) };
+  const end: Day | null = d2 ? { y: y2 ? Number(y2) : start.y, m: m2 ? Number(m2) : start.m, d: Number(d2) } : null;
+  if ([start.m, end?.m ?? 1].some((m) => m < 1 || m > 12)) return englishPlaces(source);
+  let date: string;
+  if (!end || (end.y === start.y && end.m === start.m && end.d === start.d)) date = dayText(start, true, true);
+  else if (end.y !== start.y) date = `${dayText(start, true, true)} – ${dayText(end, true, true)}`;
+  else if (end.m !== start.m) date = `${dayText(start, true, false)} – ${dayText(end, true, true)}`;
+  else date = `${start.d}–${dayText(end, true, true)}`;
+  const before = englishPlaces(source.slice(0, match.index).trim());
+  const after = englishPlaces(source.slice(match.index + whole.length).trim());
+  return [before, [date, after].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 }
 
 function planOf(source: VolumePlanSource): VolumePlan | null {
@@ -375,12 +546,17 @@ export type VolumeInput = {
   exhibitions: readonly VolumeExhibitionSource[];
   /** 公開している料金の案（`/api/pricing`）。読めなければ空。 */
   plans?: readonly VolumePlanSource[];
+  /** 本の言葉（住所の `/en` で決まる。shared/volume-path.ts の volumeLangOf）。無ければ日本語。 */
+  lang?: VolumeLang;
 };
 
 export function buildVolumeBook(input: VolumeInput): VolumeBook {
+  const lang = input.lang ?? "ja";
+  const copy = VOLUME_COPY[lang];
   const name = text(input.settings, "siteName") || text(input.settings, "profileName") || "江口秋";
   const nameEn = text(input.settings, "siteNameEn") || text(input.settings, "profileNameEn");
-  const photographerName = name;
+  // 代替文の撮影者は本の言葉の名前（英語の本は「Aki Eguchi」）。
+  const photographerName = lang === "en" ? nameEn || name : name;
   const byId = new Map(input.photos.map((photo) => [photo.id, photo]));
   const byUrl = new Map(input.photos.map((photo) => [photo.url, photo]));
 
@@ -395,31 +571,33 @@ export function buildVolumeBook(input: VolumeInput): VolumeBook {
     const count = typeof shelf.photoCount === "number" && shelf.photoCount > 0 ? shelf.photoCount : members.length;
     if (count === 0 || !coverSource) continue;
     const years = digitalYears(members);
+    const kind = shelf.kind === "work" ? "work" : "series";
     chapters.push({
-      kind: shelf.kind === "work" ? "work" : "series",
+      kind,
       slug: shelf.slug,
-      path: `/${shelf.kind === "work" ? "work" : "series"}/${encodeURIComponent(shelf.slug)}`,
+      path: volumePathFor(`/${kind}/${encodeURIComponent(shelf.slug)}`, lang),
       title: shelf.title,
       dark: false,
-      cover: volumePhoto(coverSource, { photographerName, seriesName: shelf.title }),
+      cover: volumePhoto(coverSource, { photographerName, seriesName: shelf.title, lang }),
       count,
-      meta: [(shelf.subtitle ?? "").trim(), years, `${count}枚`].filter(Boolean),
+      meta: [(shelf.subtitle ?? "").trim(), years, copy.photos(count)].filter(Boolean),
       text: (shelf.statement ?? "").trim(),
       photos: null,
     });
   }
   for (const show of input.exhibitions) {
     if (show.photos.length === 0) continue;
-    const photos = show.photos.map((photo) => volumePhoto(photo, { photographerName, seriesName: show.title }));
+    const photos = show.photos.map((photo) => volumePhoto(photo, { photographerName, seriesName: show.title, lang }));
+    const dates = show.dates.trim();
     chapters.push({
       kind: "exhibition",
       slug: show.slug,
-      path: `/exhibition/${encodeURIComponent(show.slug)}`,
+      path: volumePathFor(`/exhibition/${encodeURIComponent(show.slug)}`, lang),
       title: show.title,
       dark: true,
       cover: photos[0] ?? null,
       count: photos.length,
-      meta: [show.dates.trim(), `${photos.length}枚`].filter(Boolean),
+      meta: [lang === "en" ? englishDates(dates) : dates, copy.photos(photos.length)].filter(Boolean),
       text: show.text.trim(),
       photos,
     });
@@ -431,24 +609,30 @@ export function buildVolumeBook(input: VolumeInput): VolumeBook {
     shelves.map((shelf) => ({ id: shelf.id, title: shelf.title })),
   );
   for (const frame of frames) {
+    const other = frame.section === FILM_OTHER_SECTION;
+    const label = other ? VOLUME_DEFAULTS[lang].filmOther : frame.section;
     const last = film[film.length - 1];
-    const photo = volumePhoto(frame.photo, { photographerName, seriesName: frame.section });
-    if (last && last.label === frame.section) last.frames.push(photo);
-    else film.push({ label: frame.section, frames: [photo] });
+    // 「そのほか」は作品の名前ではないので、代替文に作品として入れない（「そのほかシリーズより」にしない）。
+    const photo = volumePhoto(frame.photo, { photographerName, seriesName: other ? null : frame.section, lang });
+    if (last && last.label === label) last.frames.push(photo);
+    else film.push({ label, frames: [photo] });
   }
 
   const heroSource = input.hero.find((photo) => byId.has(photo.id)) ?? input.hero[0];
-  const lead = heroSource ? volumePhoto(heroSource, { photographerName }) : (chapters[0]?.cover ?? null);
+  const lead = heroSource ? volumePhoto(heroSource, { photographerName, lang }) : (chapters[0]?.cover ?? null);
 
   return {
+    lang,
+    bilingual: PUBLIC_EN_CONTENT_KEYS.some((key) => text(input.settings, key) !== ""),
+    paths: { home: volumePathFor("/", lang), info: volumePathFor("/info", lang), film: volumePathFor("/film", lang) },
     name,
     nameEn,
     lead,
     chapters,
     film,
     filmCount: frames.length,
-    profile: profileOf(input.settings),
-    ask: askOf(input, chapters, shelves, photographerName),
+    profile: profileOf(input.settings, lang),
+    ask: askOf(input, chapters, shelves, photographerName, lang),
   };
 }
 
@@ -458,13 +642,15 @@ function askOf(
   chapters: readonly VolumeChapter[],
   shelves: readonly VolumeShelf[],
   photographerName: string,
+  lang: VolumeLang,
 ): VolumeAsk | null {
   const settings = input.settings;
+  const en = lang === "en";
+  const words = VOLUME_DEFAULTS[lang];
   const siteUrl = text(settings, "siteUrl");
   const endpoint = usableContactEndpoint(settings?.formspreeUrl);
   const lead = text(settings, "homeCtaText");
   if (!endpoint && !lead) return null;
-  const title = text(settings, "homeCtaTitle") || "撮影のご依頼";
   // 作例は Portrait のページと同じ写真（管理画面で選んだ写真。無ければ分類が人物の写真）を、管理画面の並びで。
   const examples = developListPhotos(
     "portrait",
@@ -472,27 +658,43 @@ function askOf(
     typeof settings?.developPortraitIds === "string" ? settings.developPortraitIds : null,
   ).map((photo) =>
     // 代替文の作品名は、その写真が入っている作品（「撮影のご依頼」という作品は無い）。
-    volumePhoto(photo, { photographerName, seriesName: shelves.find((shelf) => inShelf(photo, shelf.id))?.title ?? null }),
+    volumePhoto(photo, { photographerName, seriesName: shelves.find((shelf) => inShelf(photo, shelf.id))?.title ?? null, lang }),
   );
-  const plans = (input.plans ?? []).map(planOf).filter((plan): plan is VolumePlan => !!plan);
+  // 英語の本は、英語で書いた案だけを出す（今までの英語の依頼のページと同じ。日本語の案は訳さずに出さない）。
+  const plans = (input.plans ?? [])
+    .map(planOf)
+    .filter((plan): plan is VolumePlan => !!plan)
+    .filter((plan) => !en || !CJK_TEXT.test([plan.title, plan.price, plan.description, plan.note, ...plan.points].join("\n")));
   const owner = isServiceOwnerSite(siteUrl || undefined, undefined);
-  const inquiry = photographyInquiryFor(siteUrl || undefined);
-  const flowText = text(settings, "contactFlow");
+  // 撮影の相談の案内（頭の文・よくある質問）は日本語だけ（shared/photography-inquiry.ts）。
+  const inquiry = en ? null : photographyInquiryFor(siteUrl || undefined);
+  const flowText = en ? latinOnly(text(settings, "contactFlowEn")) : text(settings, "contactFlow");
+  const areas = en ? latinOnly(text(settings, "contactAreasEn")) || englishAreas(text(settings, "contactAreas")) : text(settings, "contactAreas");
+  const intro = en
+    ? latinOnly(text(settings, "contactIntroEn")) || words.askIntro
+    : inquiry
+      ? // 公開サイトはフォームの下にこの一文を置くが、本では章の頭に置き、フォームは章の終わりにある。
+        inquiry.intro.replace("このフォームから", "下のフォームから")
+      : text(settings, "contactIntro");
+  // 見開きと頁の頭の添え書きは、料金の名前と値段（無ければ依頼の一文。英語の本は撮影する地域）。
+  const meta = plans.length
+    ? plans.map((plan) => [plan.title, plan.price].filter(Boolean).join(" "))
+    : en
+      ? [areas].filter(Boolean)
+      : [lead].filter(Boolean);
   return {
     kind: "ask",
     slug: "contact",
-    path: "/contact",
-    title,
+    path: volumePathFor("/contact", lang),
+    title: askTitleOf(settings, lang),
     dark: false,
     cover: examples[0] ?? null,
     count: examples.length,
-    // 見開きと頁の頭の添え書きは、料金の名前と値段（無ければ依頼の一文）。
-    meta: plans.length ? plans.map((plan) => [plan.title, plan.price].filter(Boolean).join(" ")) : lead ? [lead] : [],
-    // 公開サイトはフォームの下にこの一文を置くが、本では章の頭に置き、フォームは章の終わりにある。
-    text: inquiry ? inquiry.intro.replace("このフォームから", "下のフォームから") : text(settings, "contactIntro"),
+    meta,
+    text: intro,
     photos: examples,
     plans,
-    areas: text(settings, "contactAreas"),
+    areas,
     flow: flowSteps(flowText),
     flowText,
     faq: inquiry ? inquiry.questions.map(({ q, a }) => ({ q, a })) : [],
@@ -504,11 +706,11 @@ function askOf(
           endpoint,
           email: usableContactEmail(settings?.contactEmail),
           siteUrl,
-          subjects: askSubjects(settings?.contactSubjectOptions),
-          note: text(settings, "contactNote"),
-          english: text(settings, "contactEnglishNote"),
-          sent: text(settings, "contactSentMessage") || "送信しました。",
-          error: text(settings, "contactErrorMessage") || "送信できませんでした。もう一度お試しください。",
+          subjects: askSubjects(settings?.contactSubjectOptions, lang),
+          note: en ? latinOnly(text(settings, "contactNoteEn")) || words.askNote : text(settings, "contactNote"),
+          english: en ? "" : text(settings, "contactEnglishNote"),
+          sent: (en ? latinOnly(text(settings, "contactSentMessage")) : text(settings, "contactSentMessage")) || words.sent,
+          error: (en ? latinOnly(text(settings, "contactErrorMessage")) : text(settings, "contactErrorMessage")) || words.error,
         }
       : null,
     tokyo: owner,
@@ -523,6 +725,7 @@ export type VolumeRoute =
 /**
  * 住所から、本のどこを開くか。知らない作品なら null（今までの形の「見つかりませんでした」に任せる）。
  * `/contact` は撮影のご依頼の章。章が無いサイトと、月々点検の相談（`?inquiry=monthly-review`）は今までの形に任せる。
+ * 英語の本の住所（`/en/...`）も同じ決まりで読む（本は住所の言葉で組んで渡す。web/pages/volume.tsx）。
  */
 export function volumeRoute(
   pathname: string,
@@ -530,7 +733,8 @@ export function volumeRoute(
   ask: VolumeAsk | null = null,
   search = "",
 ): VolumeRoute | null {
-  const path = tidyVolumePath(pathname);
+  if (!isVolumePath(pathname)) return null;
+  const path = baseVolumePath(pathname);
   if (path === "/") return { view: "home", anchor: null };
   if (path === "/info") return { view: "home", anchor: "info" };
   if (path === "/film") return { view: "film" };

@@ -28,9 +28,10 @@ export function usePageTitle(page?: string, english = false) {
       document.title = OWNER_SERVICE_TITLE[page === "Portfolio Kit" ? "ja" : "en"];
       return;
     }
-    // 英語URLは英語だけの題（サーバの api/ogp.ts と同じ式）。
-    if (english && page) {
-      document.title = composeEnglishPageTitle(page, settings?.siteNameEn || CLIENT_SITE_FALLBACKS.siteNameEn);
+    // 英語URLは英語だけの題（サーバの api/ogp.ts と同じ式）。頁の名前が無い英語の表紙
+    // （「一冊の写真集」の `/en`）は英語の名前だけにし、日本語の名前と肩書きの題に落とさない。
+    if (english) {
+      document.title = composeEnglishPageTitle(page ?? "", settings?.siteNameEn || CLIENT_SITE_FALLBACKS.siteNameEn);
       return;
     }
     document.title = composePageTitle(page, {

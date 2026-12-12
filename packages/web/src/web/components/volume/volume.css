@@ -57,13 +57,26 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-plate canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* 帯 */
-.vo-band { position: fixed; z-index: 30; left: 0; right: 0; top: 0; height: var(--band); padding: 0 var(--inset); display: flex; align-items: center; justify-content: space-between; color: #fff; mix-blend-mode: difference; pointer-events: none; opacity: 0; transition: opacity .9s var(--ease); }
+.vo-band { position: fixed; z-index: 30; left: 0; right: 0; top: 0; height: var(--band); padding: 0 var(--inset); display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #fff; mix-blend-mode: difference; pointer-events: none; opacity: 0; transition: opacity .9s var(--ease); }
 .vo.is-ready .vo-band { opacity: 1; }
-.vo-band a { pointer-events: auto; padding: .6rem 0; font-size: .875rem; letter-spacing: .34em; }
+.vo-band a { pointer-events: auto; padding: .6rem 0; font-size: .875rem; letter-spacing: .34em; white-space: nowrap; }
 .vo-band .vo-here { font-size: .72rem; letter-spacing: .16em; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
 .vo-back { display: inline-flex; align-items: center; gap: .6em; }
 .vo-back::before { content: ""; flex: none; width: .4rem; height: .4rem; border-left: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
 .vo-band .vo-back { letter-spacing: .3em; }
+/* 帯の右：言葉の切り替え（もう一方の言葉の本へ、2026-12-12）と目次。切り替えは目次より一段控えめに。 */
+.vo-band-r { display: flex; align-items: baseline; gap: 1.5rem; }
+.vo-lang { opacity: .78; }
+.vo-band .vo-lang[lang="en"], .vo-toc .vo-more .vo-lang[lang="en"] { font-family: var(--latin); font-size: .84rem; letter-spacing: .08em; }
+/* 狭い画面では、真ん中の題を少し絞り、右の二つを寄せる（題・言葉・目次が詰まって見えた） */
+@media (max-width: 420px) {
+  .vo-band-r { gap: 1.1rem; }
+  .vo-band .vo-here { max-width: 30vw; }
+}
+/* さらに狭い画面の英語の本は、真ん中の題（柱）を見た目だけ隠す。題は頁の頭にもある。読み上げには残す。 */
+@media (max-width: 360px) {
+  .vo.is-en .vo-band .vo-here { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .vo-band.is-away { opacity: 0 !important; pointer-events: none; }
 .vo-band.is-away a { pointer-events: none; }
 /* 隠れている帯へキーボードで戻ってきたら、帯を出す。 */
@@ -113,6 +126,11 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-colophon p { margin: 0; max-width: 30em; }
 /* 一行ずつ組み、最後の行に一、二文字だけが残らないようにする（「る。」だけの行を作らない）。 */
 .vo-line { display: block; text-wrap: pretty; }
+/* 紹介は言葉ごとの段（2026-12-12）。本の言葉の段のあとに、ほかの言葉の段（繁體中文など）を小さく薄く添える。 */
+.vo-bios { display: grid; gap: 1.15rem; }
+.vo-bio.is-alt { font-size: .75rem; line-height: 1.9; letter-spacing: .06em; color: var(--vo-sub); }
+/* 英語の本の添え書きの区切り（「日藝祭, 1–3 November 2026 · 2 photographs」）。 */
+.vo-sep { margin: 0 .3em; opacity: .55; }
 .vo-colophon .vo-links { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; font-family: var(--latin); font-size: .95rem; letter-spacing: .1em; }
 .vo-colophon .vo-links a, .vo-colophon .vo-ask a, .vo-colophon .vo-note a { border-bottom: 1px solid color-mix(in srgb, var(--vo-fg) 45%, transparent); padding-bottom: 1px; }
 .vo-colophon .vo-ask { border-top: 1px solid color-mix(in srgb, var(--vo-fg) 22%, transparent); padding-top: 1.3rem; display: grid; gap: .5rem; }
@@ -169,7 +187,12 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-toc .vo-tt.is-latin { font-family: var(--latin); font-size: 1.25rem; letter-spacing: .09em; }
 .vo-toc .vo-dots { flex: 1; align-self: center; block-size: 0; border-right: 1px dotted color-mix(in srgb, var(--ink) 55%, transparent); min-inline-size: 1.2rem; }
 .vo-toc .vo-ct { font-size: .74rem; letter-spacing: .2em; color: var(--mute); }
-.vo-toc .vo-more { display: flex; gap: 1.5rem; justify-content: flex-end; font-size: .8rem; letter-spacing: .2em; padding-top: 1.4rem; opacity: 0; transition: opacity .7s var(--ease) .6s; }
+/* 言葉の途中では折らない。入りきらなければ次の行へ（「English」が増えて、狭い画面で「表/紙」と折れた） */
+.vo-toc .vo-more { display: flex; flex-wrap: wrap; gap: .7rem 1.5rem; justify-content: flex-end; font-size: .8rem; letter-spacing: .2em; padding-top: 1.4rem; opacity: 0; transition: opacity .7s var(--ease) .6s; }
+.vo-toc .vo-more a { white-space: nowrap; }
+@media (max-width: 420px) {
+  .vo-toc .vo-more { column-gap: 1.1rem; }
+}
 .vo-toc.is-on .vo-more { opacity: 1; }
 .vo-toc .vo-peek { display: none; }
 @media (min-width: 760px) {
@@ -362,9 +385,10 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 
 /* フィルム（ベタ焼き） */
 .vo-film { padding-top: var(--band); }
-.vo-f-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding: 5svh var(--inset) 1.5rem; }
+/* 道具が題の横に入りきらないときは、次の行へ回す（英語の本の狭い画面で、添え書きが3行に折れた） */
+.vo-f-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1.1rem 1rem; padding: 5svh var(--inset) 1.5rem; }
 .vo-f-head h1 { margin: 0; font-family: var(--latin); font-size: clamp(2.7rem, 11vw, 5rem); line-height: 1; font-weight: 500; letter-spacing: .03em; }
-.vo-f-head p { margin: .6rem 0 0; font-size: .72rem; letter-spacing: .14em; color: var(--vo-sub); }
+.vo-f-head p { margin: .6rem 0 0; font-size: .72rem; letter-spacing: .14em; color: var(--vo-sub); white-space: nowrap; }
 .vo-f-tools { display: flex; gap: 1.1rem; font-size: .74rem; letter-spacing: .14em; white-space: nowrap; }
 .vo-f-tools button { padding: .4rem 0; border-bottom: 1px solid color-mix(in srgb, var(--vo-fg) 40%, transparent); }
 .vo-roll { padding: 0 var(--inset) 1.9rem; }
@@ -381,6 +405,74 @@ html.vo-on.vo-dark, html.vo-on.vo-dark body { background: #131312; }
 .vo-sheet span { display: block; aspect-ratio: 3 / 2; overflow: hidden; background: color-mix(in srgb, var(--vo-fg) 8%, transparent); }
 .vo-sheet img { width: 100%; height: 100%; object-fit: cover; }
 @media (min-width: 760px) { .vo-spread .vo-fig.vo-sheet { grid-template-columns: repeat(8, 1fr); gap: 5px; width: min(58vw, 112svh); } }
+/* ── 英語の本（2026-12-12、`/en`） ──
+   同じ一冊を欧文で組む。本文は大きくして字間を詰め（明朝の字間のままでは欧文がばらける）、帯・小見出し・欄の名前は
+   大文字の小さな字に（和文の本の、字間を空けた小さな見出しにあたる）。表紙の名前と背は和文の本と同じ縦の柱
+   （欧字は横に寝かせて上から読む）、目次は横組み。英語の本の中の日本語（題・詩・催しの名前）は lang="ja" で、
+   和文の組みのまま。 */
+.vo.is-en { font-size: .9375rem; line-height: 1.7; letter-spacing: .015em; }
+.vo.is-en .vo-band a, .vo.is-en .vo-toc .vo-close, .vo.is-en .vo-v-close, .vo.is-en .vo-w-end .vo-back { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; }
+.vo.is-en .vo-band .vo-lang[lang="ja"] { font-size: .78rem; letter-spacing: .24em; text-transform: none; }
+.vo.is-en .vo-band .vo-here:not([lang="ja"]) { font-size: .84rem; letter-spacing: .04em; }
+.vo.is-en :is(.vo-a-cases > span, .vo-a-facts dt, .vo-a-faq h2, .vo-a-tokyo > p:first-child, .vo-a-ex, .vo-toc h2, .vo-a-f > label, .vo-a-sub legend, .vo-a-ref span, .vo-w-end .vo-next small) { font-size: .68rem; letter-spacing: .2em; text-transform: uppercase; }
+.vo.is-en .vo-a-ex small { font-size: .8rem; letter-spacing: .04em; text-transform: none; }
+/* 表紙と背 */
+.vo.is-en .vo-cover .vo-nm { font-family: var(--latin); letter-spacing: .14em; }
+.vo.is-en .vo-cover .vo-en { font-family: var(--mincho); font-size: .85rem; letter-spacing: .5em; }
+.vo.is-en .vo-spine .vo-no { font-family: var(--latin); letter-spacing: .1em; }
+.vo.is-en .vo-spread .vo-meta, .vo.is-en .vo-w-head p, .vo.is-en .vo-f-head p { font-size: .82rem; letter-spacing: .04em; }
+/* 奥付 */
+.vo.is-en .vo-colophon h2 { font-size: 1.75rem; letter-spacing: .03em; }
+.vo.is-en .vo-colophon h2 small { font-family: var(--mincho); font-size: .8rem; letter-spacing: .4em; }
+.vo.is-en .vo-bio:not(.is-alt) { font-size: 1rem; line-height: 1.75; letter-spacing: .01em; }
+.vo.is-en .vo-colophon .vo-links { letter-spacing: .04em; }
+.vo.is-en .vo-colophon .vo-ask b { font-size: 1.15rem; letter-spacing: .03em; }
+/* 目次（横組み。点線は下に） */
+.vo.is-en .vo-toc .vo-cols { writing-mode: horizontal-tb; justify-self: center; inline-size: 100%; max-inline-size: 30rem; line-height: 1.4; }
+.vo.is-en .vo-toc h2 { margin-block-end: 1.5rem; }
+/* 行の高さは題の字体によらず同じに（和文の題と欧文の題で、行の間隔が揃わなかった） */
+.vo.is-en .vo-toc li { margin-block-end: .5rem; }
+.vo.is-en .vo-toc li a { align-items: baseline; gap: .6rem; }
+.vo.is-en .vo-toc .vo-no { flex: none; inline-size: 2.3rem; font-family: var(--latin); font-size: .8rem; letter-spacing: .06em; }
+.vo.is-en .vo-toc .vo-tt { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1.05rem; line-height: 2.2rem; letter-spacing: .12em; }
+.vo.is-en .vo-toc .vo-tt.is-latin { font-size: 1.32rem; letter-spacing: .02em; }
+.vo.is-en .vo-toc .vo-dots { align-self: baseline; block-size: 0; min-inline-size: 1rem; border-right: 0; border-bottom: 1px dotted color-mix(in srgb, var(--ink) 55%, transparent); }
+.vo.is-en .vo-toc .vo-ct { flex: none; font-size: .8rem; letter-spacing: .03em; white-space: nowrap; }
+.vo.is-en .vo-toc .vo-more { font-size: .86rem; letter-spacing: .05em; }
+/* 作品・依頼の頁 */
+.vo.is-en .vo-w-text:not([lang="ja"]) { font-size: 1rem; line-height: 1.75; letter-spacing: .01em; }
+.vo.is-en .vo-w-head .vo-w-ask { font-size: .9rem; letter-spacing: .04em; }
+.vo.is-en .vo-w-end { font-size: .9rem; letter-spacing: .04em; }
+.vo.is-en .vo-w-end .vo-next b:not([lang="ja"]) { letter-spacing: .02em; }
+.vo.is-en .vo-a-facts dd, .vo.is-en .vo-a .vo-a-note, .vo.is-en .vo-a-status, .vo.is-en .vo-a-done p, .vo.is-en .vo-a-tokyo > p:last-child { line-height: 1.75; letter-spacing: .01em; }
+.vo.is-en .vo-a-flow li { grid-template-columns: 1.7em 1fr; }
+.vo.is-en .vo-a-flow .vo-a-n { font-family: var(--latin); font-size: .85rem; }
+.vo.is-en .vo-a-cases small { font-size: .8rem; letter-spacing: .03em; }
+.vo.is-en .vo-a-form h2 { font-size: 1.75rem; letter-spacing: .02em; }
+.vo.is-en .vo-a-g, .vo.is-en .vo-a-e { font-size: .84rem; line-height: 1.7; letter-spacing: .01em; }
+.vo.is-en .vo-a-sub span { font-size: 1rem; letter-spacing: .03em; }
+.vo.is-en .vo-a-ref b { letter-spacing: .02em; }
+.vo.is-en .vo-a-ref button, .vo.is-en .vo-a-done button { font-size: .84rem; letter-spacing: .05em; }
+.vo.is-en .vo-a-send button { font-size: .78rem; letter-spacing: .3em; text-transform: uppercase; gap: 2.2rem; }
+/* 一枚の画面と Film */
+.vo.is-en .vo-v-top, .vo.is-en .vo-v-ground, .vo.is-en .vo-f-tools { font-size: .84rem; letter-spacing: .03em; }
+.vo.is-en .vo-roll h2 { font-size: .76rem; letter-spacing: .04em; }
+@media (min-width: 760px) {
+  .vo.is-en .vo-toc .vo-cols { justify-self: start; inline-size: min(42vw, 34rem); max-inline-size: none; }
+  .vo.is-en .vo-toc li { margin-block-end: .9rem; }
+  .vo.is-en .vo-toc li a { gap: .8rem; }
+  .vo.is-en .vo-toc .vo-no { inline-size: 2.8rem; font-size: .9rem; }
+  .vo.is-en .vo-toc .vo-tt { font-size: 1.4rem; line-height: 2.9rem; }
+  .vo.is-en .vo-toc .vo-tt.is-latin { font-size: 1.85rem; }
+  .vo.is-en .vo-toc .vo-ct { font-size: .88rem; }
+  .vo.is-en .vo-a-facts > div { grid-template-columns: 8.5rem minmax(0, 1fr); }
+}
+@media (min-width: 1024px) {
+  .vo-bio.is-alt { font-size: .8125rem; }
+  .vo.is-en .vo-w-text:not([lang="ja"]), .vo.is-en .vo-bio:not(.is-alt), .vo.is-en .vo-a-facts dd, .vo.is-en .vo-a .vo-a-note { font-size: 1.0625rem; }
+  .vo.is-en .vo-colophon h2 { font-size: 2.15rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vo *, .vo { transition-duration: .01s !important; animation: none !important; }
 }

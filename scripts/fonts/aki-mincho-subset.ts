@@ -229,7 +229,7 @@ const SOURCE_GLOBS = [
   "packages/web/src/web/components/photo-site/**/*.{ts,tsx}",
   "packages/web/src/web/components/Lightbox.tsx",
   "packages/web/src/web/pages/{top,gallery,profile,contact,develop-info,develop-list,exhibition-list,film,works,series,series-detail,photo-detail,tokyo,volume}.tsx",
-  "packages/web/src/shared/{volume,volume-path,photography-inquiry,exhibition,exhibitions,develop-structure,contact-defaults,contact-failover,contact-reference,contact-settings,film,photo-dates,photo-page-text,profile-photo,tokyo-shoot,site-title,public-english}.ts",
+  "packages/web/src/shared/{volume,volume-copy,volume-path,photo-alt,photography-inquiry,exhibition,exhibitions,develop-structure,contact-defaults,contact-failover,contact-reference,contact-settings,film,photo-dates,photo-page-text,profile-photo,tokyo-shoot,site-title,public-english}.ts",
 ];
 function sourceText(): { text: string[]; files: number } {
   const text: string[] = [];
@@ -404,6 +404,7 @@ async function main() {
     before: { bytes: oldFont.byteLength, chars: kept.size },
     after: { bytes: woff2.byteLength, chars: back.size, sfntBytes: sfnt.byteLength, tables: sfntTables(sfnt).map((t) => t.tag).join(" ") },
     added: newOnes.length,
+    addedChars: String.fromCodePoint(...newOnes),
     liveTextMissingBefore: String.fromCodePoint(...liveMissingBefore),
     notInShipporiMincho: String.fromCodePoint(...notInFont),
     sources: { api: fromApi.size, sourceFiles: src.files, source: fromSource.size, crawl: fromCrawl.size, crawledPages: pages.length },

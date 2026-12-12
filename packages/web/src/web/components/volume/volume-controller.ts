@@ -8,6 +8,8 @@
  *
  * - 住所は今までのサイトと同じ（`/`・`/info`・`/series/:slug`・`/work/:slug`・`/exhibition/:slug`・`/film`）。
  *   本の中のリンクは React の navigate で移り、移った先を route() で開く。目次は `#mokuji`。
+ * - 英語の本（2026-12-12）は同じ住所の頭に `/en`（プロフィールは `/en/about`）。言葉は本（book.lang）が持ち、
+ *   画面の言葉は shared/volume-copy.ts から引く。帯と目次の「English」「日本語」で、同じ頁の別の言葉の本へ移る。
  * - 表紙（ホーム）は開いたまま、作品と Film はその上に重ねる。戻ると見開きの位置へ戻る。
  * - 一枚の画面は履歴を1つ積む（スマホの「戻る」で閉じる）。
  */
@@ -19,14 +21,16 @@ import { NOWRAP_MAX as JA_NOWRAP_MAX, NUMBER as JA_NUMBER, jaPhrases } from "../
 import {
   inquiryErrors,
   isLatinTitle,
-  kanjiNumber,
+  volumePathFor,
   volumeRoute,
   type VolumeAsk,
   type VolumeAskForm,
   type VolumeBook,
   type VolumeChapter,
+  type VolumeLang,
   type VolumePhoto,
 } from "../../../shared/volume";
+import { VOLUME_COPY, VOLUME_DEFAULTS, type VolumeCopy } from "../../../shared/volume-copy";
 
 /** state は履歴に残す印（`voIn`：本の中から移ってきた。「戻る」で履歴を一つ戻ればよい）。 */
 export type VolumeNavigate = (path: string, options?: { replace?: boolean; state?: { voIn: 1 } | null }) => void;
@@ -56,6 +60,21 @@ const NIGHT = [19 / 255, 19 / 255, 18 / 255];
 const dprNow = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 /** 表紙の現像を最後まで見せたか（このページを開いているあいだ）。ほかのページから戻ってきたときは繰り返さない。 */
 let openingSeen = false;
+/**
+ * 言葉を切り替えたときに、どこを見ていたか（2026-12-12）。切り替えると本を組み直して始め直すので
+ * （web/pages/volume.tsx が新しい言葉の本で startVolume を呼び直す）、新しい言葉の本は同じ所から開く：
+ * 表紙と見開きは同じ見開き、作品と Film は同じ送り位置（撮影のご依頼で相談のフォームを見ていたらフォーム）、
+ * Film の大きさと地の色もそのまま。表紙と頭の写真の現像は繰り返さない。
+ */
+type LangHandoff = {
+  view: "home" | "work" | "film";
+  section: number;
+  top: number;
+  form: boolean;
+  filmSize: number;
+  filmDark: boolean;
+};
+let langHandoff: LangHandoff | null = null;
 const isMobile = () => window.innerWidth < MOBILE_MAX;
 
 /** 大きく出す画像。作り置き（長辺1920px）を、描く大きさの段に縮めて頼む（shared/film.ts と同じ段）。 */
@@ -125,37 +144,76 @@ function titled(title: string): string {
 }
 const ratio = (photo: { w: number; h: number }) => (photo.w / photo.h).toFixed(4);
 
-/** 相談のフォーム。欄・確かめ・送り先は今までの Contact（web/pages/contact.tsx）と同じ。言葉は本の言葉（日本語）にする。 */
-function askFormHtml(form: VolumeAskForm): string {
+/** 漢字・かな（英語の本の中の、日本語の題・催しの名前・詩）。 */
+const CJK_TEXT = /[\p{Script=Han}\u3040-\u30ff]/u;
+const CJK_RUN = /[\p{Script=Han}\u3040-\u30ff\u3000-\u303f\uff01-\uff60]+/gu;
+/** 英語の本の中で、漢字・かなを含む言葉の要素に付ける日本語の印（読み上げを日本語の声にする）。 */
+const jaMark = (value: string, lang: VolumeLang) => (lang === "en" && CJK_TEXT.test(value) ? ' lang="ja"' : "");
+/** 英語の本の添え書き（「日藝祭, 1–3 November 2026」）の中の、漢字・かなの連なりだけに日本語の印を付ける。 */
+function mixed(value: string, lang: VolumeLang): string {
+  if (lang !== "en") return esc(value);
+  let out = "";
+  let at = 0;
+  for (const m of value.matchAll(CJK_RUN)) {
+    out += `${esc(value.slice(at, m.index))}<span lang="ja">${esc(m[0])}</span>`;
+    at = m.index + m[0].length;
+  }
+  return out + esc(value.slice(at));
+}
+/**
+ * 添え書きの一行（副題・期間・枚数）。日本語の本は全角の空白で、英語の本は中黒でつなぐ。中黒は読み上げないので、
+ * 前後に空白を置く（空白が無いと「2024–2025」と「53 photographs」が一続きに読まれた）。
+ */
+function metaLine(meta: readonly string[], lang: VolumeLang): string {
+  if (lang !== "en") return meta.map(esc).join("　");
+  return meta.map((m) => mixed(m, lang)).join(' <span class="vo-sep" aria-hidden="true">·</span> ');
+}
+
+/** 相談のフォーム。欄・確かめ・送り先は今までの Contact（web/pages/contact.tsx）と同じ。言葉は本の言葉にする。 */
+function askFormHtml(form: VolumeAskForm, copy: VolumeCopy): string {
   const field = (id: string, label: string, control: string, guide = "") =>
     `<div class="vo-a-f"><label for="vo-a-${id}">${label}</label>${guide}${control}<span class="vo-a-e" id="vo-a-${id}-e"></span></div>`;
-  return `<section class="vo-a-form" id="vo-form" aria-labelledby="vo-form-h"><h2 id="vo-form-h">ご相談</h2>
-${form.note ? `<p class="vo-a-note">${phrased(form.note)}</p>` : ""}${form.english ? `<p class="vo-a-en" lang="en"><a href="/en/contact" data-vo-native>${esc(form.english)}</a></p>` : ""}
+  // 日本語の本の「English inquiries welcome.」は、英語の本の相談のフォームへ（本の中で移る）。
+  return `<section class="vo-a-form" id="vo-form" aria-labelledby="vo-form-h"><h2 id="vo-form-h">${esc(copy.formTitle)}</h2>
+${form.note ? `<p class="vo-a-note">${phrased(form.note)}</p>` : ""}${form.english ? `<p class="vo-a-en" lang="en"><a href="${volumePathFor("/contact", "en")}#form" hreflang="en">${esc(form.english)}</a></p>` : ""}
 <form class="vo-a-fm" novalidate>
-<div class="vo-a-hp" aria-hidden="true"><label>この欄は空けておいてください<input name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
-<div class="vo-a-ref" hidden><span>参考にする作品</span><b></b><button type="button" class="vo-a-ref-x">外す</button><input type="hidden" name="reference" disabled></div>
-${field("name", "お名前", `<input id="vo-a-name" name="name" autocomplete="name" aria-describedby="vo-a-name-e">`)}
-${field("email", "メールアドレス", `<input id="vo-a-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="vo-a-email-e">`)}
-<fieldset class="vo-a-f vo-a-sub"><legend>ご用件</legend><div>${form.subjects
+<div class="vo-a-hp" aria-hidden="true"><label>${esc(copy.honeypot)}<input name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
+<div class="vo-a-ref" hidden><span>${esc(copy.reference)}</span><b></b><button type="button" class="vo-a-ref-x">${esc(copy.remove)}</button><input type="hidden" name="reference" disabled></div>
+${field("name", esc(copy.name), `<input id="vo-a-name" name="name" autocomplete="name" aria-describedby="vo-a-name-e">`)}
+${field("email", esc(copy.email), `<input id="vo-a-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="vo-a-email-e">`)}
+<fieldset class="vo-a-f vo-a-sub"><legend>${esc(copy.subject)}</legend><div>${form.subjects
     .map((subject, i) => `<label><input type="radio" name="subject" value="${esc(subject)}"${i ? "" : " checked"}><span>${esc(subject)}</span></label>`)
     .join("")}</div></fieldset>
 ${field(
     "message",
-    "ご相談の内容",
+    esc(copy.message),
     `<textarea id="vo-a-message" name="message" rows="7" aria-describedby="vo-a-message-g vo-a-message-e"></textarea>`,
-    `<span class="vo-a-g" id="vo-a-message-g">${phrased("用途・希望の時期・場所・参考にしたい作品。決まっていないことは「未定」で大丈夫です。")}</span>`,
+    `<span class="vo-a-g" id="vo-a-message-g">${phrased(copy.messageGuide)}</span>`,
   )}
-<div class="vo-a-send"><button type="submit">送る</button></div>
+<div class="vo-a-send"><button type="submit">${esc(copy.send)}</button></div>
 <div class="vo-a-status" role="status" aria-live="polite"></div>
 </form>
-<div class="vo-a-done" tabindex="-1" hidden><p>${phrased(form.sent)}</p><button type="button" class="vo-a-again">もう一通送る</button></div></section>`;
+<div class="vo-a-done" tabindex="-1" hidden><p>${phrased(form.sent)}</p><button type="button" class="vo-a-again">${esc(copy.sendAnother)}</button></div></section>`;
 }
 
+/**
+ * 東京の撮影プラン（`/tokyo`）の三つの言葉の頁。日本語の本は今までの順（台湾から来る方の繁體中文が先）、
+ * 英語の本は英語の頁を先に置く。
+ */
+const TOKYO_PAGES: ReadonlyArray<{ href: string; lang: "zh-Hant" | "en" | "ja"; label: string }> = [
+  { href: "/tokyo", lang: "zh-Hant", label: "東京旅拍" },
+  { href: "/tokyo/en", lang: "en", label: "Portrait sessions in Tokyo" },
+  { href: "/tokyo/ja", lang: "ja", label: "東京での撮影" },
+];
+
 /** 撮影のご依頼の頁の、作例のあとに続く所（撮影の実例・料金・地域・流れ・よくある質問・相談・旅行の方へ）。 */
-function askSectionsHtml(ask: VolumeAsk): string {
+function askSectionsHtml(ask: VolumeAsk, copy: VolumeCopy, lang: VolumeLang): string {
   const cases = ask.cases.length
-    ? `<p class="vo-a-cases"><span>撮影の実例</span>${ask.cases
-        .map((c) => `<a href="${esc(c.path)}"${isLatinTitle(c.title) ? ' class="is-latin"' : ""}>${titled(c.title)}<small>${c.count}枚</small></a>`)
+    ? `<p class="vo-a-cases"><span>${esc(copy.cases)}</span>${ask.cases
+        .map(
+          (c) =>
+            `<a href="${esc(c.path)}"${isLatinTitle(c.title) ? ' class="is-latin"' : ""}><span${jaMark(c.title, lang)}>${titled(c.title)}</span><small>${esc(copy.photos(c.count))}</small></a>`,
+        )
         .join("")}</p>`
     : "";
   const plans = ask.plans
@@ -167,26 +225,29 @@ function askSectionsHtml(ask: VolumeAsk): string {
     )
     .join("");
   const flow = ask.flow.length
-    ? `<ol class="vo-a-flow">${ask.flow.map((step, i) => `<li><span class="vo-a-n">${kanjiNumber(i + 1)}</span>${phrased(step)}</li>`).join("")}</ol>`
+    ? `<ol class="vo-a-flow">${ask.flow.map((step, i) => `<li><span class="vo-a-n">${esc(copy.stepNo(i + 1))}</span>${phrased(step)}</li>`).join("")}</ol>`
     : ask.flowText
       ? `<p>${phrased(ask.flowText)}</p>`
       : "";
   const facts = (
     [
-      ["料金", plans],
-      ["地域", ask.areas ? `<p>${phrased(ask.areas)}</p>` : ""],
-      ["流れ", flow],
+      [copy.rates, plans],
+      [copy.areas, ask.areas ? `<p>${phrased(ask.areas)}</p>` : ""],
+      [copy.flow, flow],
     ] as const
   ).filter(([, body]) => body);
   const faq = ask.faq.length
-    ? `<section class="vo-a-faq" aria-labelledby="vo-a-faq-h"><h2 id="vo-a-faq-h">よくある質問</h2>${ask.faq
+    ? `<section class="vo-a-faq" aria-labelledby="vo-a-faq-h"><h2 id="vo-a-faq-h">${esc(copy.faq)}</h2>${ask.faq
         .map((item) => `<details><summary>${phrased(item.q)}</summary><p>${phrased(item.a)}</p></details>`)
         .join("")}</section>`
     : "";
+  const pages = lang === "en" ? [...TOKYO_PAGES.filter((page) => page.lang === "en"), ...TOKYO_PAGES.filter((page) => page.lang !== "en")] : TOKYO_PAGES;
   const tokyo = ask.tokyo
-    ? `<div class="vo-a-tokyo"><p>${phrased("旅行で東京に来る方へ")}</p><p><a href="/tokyo" data-vo-native lang="zh-Hant">東京旅拍</a><a href="/tokyo/en" data-vo-native lang="en">Portrait sessions in Tokyo</a><a href="/tokyo/ja" data-vo-native>東京での撮影</a></p></div>`
+    ? `<div class="vo-a-tokyo"><p>${phrased(copy.tokyo)}</p><p>${pages
+        .map((page) => `<a href="${page.href}" hreflang="${page.lang}" data-vo-native${page.lang === lang ? "" : ` lang="${page.lang}"`}>${esc(page.label)}</a>`)
+        .join("")}</p></div>`
     : "";
-  return `<div class="vo-a">${cases}${facts.length ? `<dl class="vo-a-facts">${facts.map(([term, body]) => `<div><dt>${term}</dt><dd>${body}</dd></div>`).join("")}</dl>` : ""}${faq}${ask.form ? askFormHtml(ask.form) : ""}${tokyo}</div>`;
+  return `<div class="vo-a">${cases}${facts.length ? `<dl class="vo-a-facts">${facts.map(([term, body]) => `<div><dt>${esc(term)}</dt><dd>${body}</dd></div>`).join("")}</dl>` : ""}${faq}${ask.form ? askFormHtml(ask.form, copy) : ""}${tokyo}</div>`;
 }
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -286,15 +347,42 @@ export function startVolume(
   const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const themeBefore = themeMeta?.content ?? null;
 
+  const lang = book.lang;
+  const copy = VOLUME_COPY[lang];
+  const en = lang === "en";
+  const paths = book.paths;
+  /** もう一方の言葉の本。リンクの字はその言葉で書く（日本語の本に「English」、英語の本に「日本語」）。 */
+  const other: VolumeLang = en ? "ja" : "en";
+  /**
+   * 同じ頁の、もう一方の言葉の本の住所。添えた参考作品（`?work=`）は持っていき、下書きの印（`?design=`）は
+   * 持っていかない（印はこの窓のあいだ残っている。web/lib/volume-preview.ts）。
+   */
+  const langHref = (path: string) => {
+    const query = new URLSearchParams(window.location.search);
+    query.delete("design");
+    const rest = query.toString();
+    return volumePathFor(path, other) + (rest ? `?${rest}` : "");
+  };
+  const langLink = (cls: string) =>
+    book.bilingual
+      ? `<a class="${cls}" href="${esc(langHref(initialPath))}" hreflang="${other}" lang="${other}" data-vo-lang>${esc(VOLUME_COPY[other].selfName)}</a>`
+      : "";
+  /** 本の名前（英語の本は英語の名前を主に、日本語の名前を添える）。 */
+  const mainName = en ? book.nameEn || book.name : book.name;
+  const subName = en ? (book.nameEn ? book.name : "") : book.nameEn;
+  const subNameLang = en ? ' lang="ja"' : ' lang="en"';
+
   root.classList.add("vo");
+  root.classList.toggle("is-en", en);
+  root.lang = lang;
   root.innerHTML = `<div class="vo-ground" aria-hidden="true"></div>
-<main class="vo-screen vo-home" tabindex="-1" aria-label="表紙と作品"></main>
+<main class="vo-screen vo-home" tabindex="-1" aria-label="${esc(copy.homeLabel)}"></main>
 <div class="vo-screen vo-work is-off" tabindex="-1" hidden></div>
 <div class="vo-screen vo-film is-off" tabindex="-1" hidden></div>
-<header class="vo-band"><a class="vo-name" href="/">${esc(book.name)}</a><a class="vo-back" href="/" data-vo-back hidden>戻る</a><span class="vo-here" aria-live="polite"></span><a class="vo-menu" href="#mokuji">目次</a></header>
+<header class="vo-band"><a class="vo-name" href="${esc(paths.home)}">${esc(mainName)}</a><a class="vo-back" href="${esc(paths.home)}" data-vo-back hidden>${esc(copy.back)}</a><span class="vo-here" aria-live="polite"></span><span class="vo-band-r">${langLink("vo-lang")}<a class="vo-menu" href="#mokuji">${esc(copy.contents)}</a></span></header>
 <ol class="vo-marks" aria-hidden="true"></ol>
-<nav class="vo-toc" hidden aria-label="目次"></nav>
-<div class="vo-viewer" hidden role="dialog" aria-modal="true" aria-label="写真"></div>`;
+<nav class="vo-toc" hidden aria-label="${esc(copy.contents)}"></nav>
+<div class="vo-viewer" hidden role="dialog" aria-modal="true" aria-label="${esc(copy.viewer)}"></div>`;
   const $ = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root) =>
     scope.querySelector(selector) as T;
   const $$ = <T extends Element = HTMLElement>(selector: string, scope: ParentNode = root) =>
@@ -644,6 +732,8 @@ export function startVolume(
   let curWork: VolumeChapter | null = null;
   let flyFrom: HTMLImageElement | null = null;
   let filmDark = true;
+  /** 言葉を切り替えて始め直したときの、作品・Film の送り位置（始めるところで langHandoff から受け取る）。 */
+  let resume: LangHandoff | null = null;
   const filmAll = book.film.flatMap((section) => section.frames);
 
   function ground() {
@@ -664,7 +754,10 @@ export function startVolume(
     // 作品と Film のページでは、帯の左を「戻る」にする（名前を押すと戻る、では分からない。2026-12-11、オーナー「もっと直感的に」）。
     $(".vo-name", band).hidden = next !== "home";
     $(".vo-back", band).hidden = next === "home";
-    $(".vo-here", band).textContent = next === "work" && curWork ? curWork.title : next === "film" ? "Film" : "";
+    const here = $(".vo-here", band);
+    here.textContent = next === "work" && curWork ? curWork.title : next === "film" ? "Film" : "";
+    if (jaMark(here.textContent, lang)) here.lang = "ja";
+    else here.removeAttribute("lang");
     ground();
     syncInert();
   }
@@ -682,7 +775,7 @@ export function startVolume(
     const lead = book.lead;
     const cover = el("section", "vo-sec vo-cover");
     cover.innerHTML = `${lead ? `<figure class="vo-lead" style="--r:${ratio(lead)}">${plateHtml(lead)}</figure>` : ""}
-<div class="vo-colo"><h1 class="vo-nm">${esc(book.name)}</h1>${book.nameEn ? `<p class="vo-en">${esc(book.nameEn)}</p>` : ""}</div><button type="button" class="vo-hint" aria-label="次のページへ"></button>`;
+<div class="vo-colo"><h1 class="vo-nm">${esc(mainName)}</h1>${subName ? `<p class="vo-en"${subNameLang}>${esc(subName)}</p>` : ""}</div><button type="button" class="vo-hint" aria-label="${esc(copy.nextPage)}"></button>`;
     if (lead) registerPlate($(".vo-plate", cover), lead, () => volumeLeadLongEdge(lead));
     home.appendChild(cover);
     book.chapters.forEach((chapter, i) => {
@@ -690,18 +783,18 @@ export function startVolume(
       if (chapter.dark) s.dataset.dark = "1";
       s.dataset.path = chapter.path;
       const latin = isLatinTitle(chapter.title) ? " is-latin" : "";
-      s.innerHTML = `${chapter.cover ? `<a class="vo-fig" href="${esc(chapter.path)}" style="--r:${ratio(chapter.cover)}" aria-label="${esc(chapter.title)}を見る">${plateHtml(chapter.cover)}</a>` : ""}
-<div class="vo-spine"><span class="vo-no">${kanjiNumber(i + 1)}</span><span class="vo-rule"></span><h2 class="vo-ttl${latin}">${titled(chapter.title)}</h2></div>
-<p class="vo-meta">${chapter.meta.map((m) => `<span>${esc(m)}</span>`).join("")}<a class="vo-go" href="${esc(chapter.path)}" tabindex="-1" aria-hidden="true">見る</a></p>`;
+      s.innerHTML = `${chapter.cover ? `<a class="vo-fig" href="${esc(chapter.path)}" style="--r:${ratio(chapter.cover)}" aria-label="${esc(copy.viewTitle(chapter.title))}">${plateHtml(chapter.cover)}</a>` : ""}
+<div class="vo-spine"><span class="vo-no">${esc(copy.chapterNo(i + 1))}</span><span class="vo-rule"></span><h2 class="vo-ttl${latin}"${jaMark(chapter.title, lang)}>${titled(chapter.title)}</h2></div>
+<p class="vo-meta">${chapter.meta.map((m) => `<span>${mixed(m, lang)}</span>`).join("")}<a class="vo-go" href="${esc(chapter.path)}" tabindex="-1" aria-hidden="true">${esc(copy.see)}</a></p>`;
       registerPlate($(".vo-plate", s), chapter.cover);
       home.appendChild(s);
     });
     if (filmAll.length) {
       const fs = el("section", `vo-sec vo-spread vo-film-sp${book.chapters.length % 2 ? " is-alt" : ""}`);
       fs.dataset.dark = "1";
-      fs.innerHTML = `<a class="vo-fig vo-sheet" href="/film" aria-label="Film を見る"></a>
-<div class="vo-spine"><span class="vo-no">${kanjiNumber(book.chapters.length + 1)}</span><span class="vo-rule"></span><h2 class="vo-ttl is-latin">Film</h2></div>
-<p class="vo-meta"><span>ベタ焼き</span><span>${filmAll.length}コマ</span><a class="vo-go" href="/film" tabindex="-1" aria-hidden="true">見る</a></p>`;
+      fs.innerHTML = `<a class="vo-fig vo-sheet" href="${esc(paths.film)}" aria-label="${esc(copy.viewFilm)}"></a>
+<div class="vo-spine"><span class="vo-no">${esc(copy.chapterNo(book.chapters.length + 1))}</span><span class="vo-rule"></span><h2 class="vo-ttl is-latin">Film</h2></div>
+<p class="vo-meta"><span>${esc(copy.sheets)}</span><span>${esc(copy.frames(filmAll.length))}</span><a class="vo-go" href="${esc(paths.film)}" tabindex="-1" aria-hidden="true">${esc(copy.see)}</a></p>`;
       home.appendChild(fs);
     }
     // 撮影のご依頼：Film のあと・奥付の前の見開き。作品の章と同じ形で、番号は付けない（作品ではないので目次の数に入れない）。
@@ -710,9 +803,10 @@ export function startVolume(
       const before = book.chapters.length + (filmAll.length ? 1 : 0);
       const s = el("section", `vo-sec vo-spread vo-ask-sp${before % 2 ? " is-alt" : ""}`);
       s.dataset.path = ask.path;
-      s.innerHTML = `${ask.cover ? `<a class="vo-fig" href="${esc(ask.path)}" style="--r:${ratio(ask.cover)}" aria-label="${esc(ask.title)}を見る">${plateHtml(ask.cover)}</a>` : ""}
-<div class="vo-spine"><span class="vo-rule"></span><h2 class="vo-ttl">${esc(ask.title)}</h2></div>
-<p class="vo-meta">${ask.meta.map((m) => `<span>${esc(m)}</span>`).join("")}<a class="vo-go" href="${esc(ask.path)}" tabindex="-1" aria-hidden="true">見る</a></p>`;
+      const latin = isLatinTitle(ask.title) ? " is-latin" : "";
+      s.innerHTML = `${ask.cover ? `<a class="vo-fig" href="${esc(ask.path)}" style="--r:${ratio(ask.cover)}" aria-label="${esc(copy.viewTitle(ask.title))}">${plateHtml(ask.cover)}</a>` : ""}
+<div class="vo-spine"><span class="vo-rule"></span><h2 class="vo-ttl${latin}">${esc(ask.title)}</h2></div>
+<p class="vo-meta">${ask.meta.map((m) => `<span>${mixed(m, lang)}</span>`).join("")}<a class="vo-go" href="${esc(ask.path)}" tabindex="-1" aria-hidden="true">${esc(copy.see)}</a></p>`;
       registerPlate($(".vo-plate", s), ask.cover);
       home.appendChild(s);
     }
@@ -722,18 +816,27 @@ export function startVolume(
     // 奥付の写真（プロフィールの写真。公開サイトの Info と同じ物、2026-12-12）。縦横の比は設定に無いので、
     // 5:4 で場所を取り、届いたらその比に合わせる（切り取らない）。
     const portrait: VolumePhoto | null = P.photo
-      ? { id: 0, w: 5, h: 4, url: P.photo, thumbUrl: null, mediumUrl: null, rotationDeg: null, alt: book.name }
+      ? { id: 0, w: 5, h: 4, url: P.photo, thumbUrl: null, mediumUrl: null, rotationDeg: null, alt: mainName }
       : null;
     if (portrait) colo.classList.add("has-portrait");
-    colo.innerHTML = `${portrait ? `<figure class="vo-portrait">${plateHtml(portrait)}</figure>` : ""}<div class="vo-colo-text"><h2>${esc(book.name)}${book.nameEn ? `<small>${esc(book.nameEn)}</small>` : ""}</h2>
-${P.lines.length ? `<p>${P.lines.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}
+    // 紹介の文は言葉ごとの段（2026-12-12）。本の言葉の段のあとに、ほかの言葉の段（繁體中文など）を少し離して置く。
+    const bio = P.blocks
+      .map(
+        (block) =>
+          `<p class="vo-bio${block.lang === lang ? "" : " is-alt"}"${block.lang === lang ? "" : ` lang="${block.lang}"`}>${block.lines
+            .map((line) => `<span class="vo-line">${phrased(line)}</span>`)
+            .join("")}</p>`,
+      )
+      .join("");
+    colo.innerHTML = `${portrait ? `<figure class="vo-portrait">${plateHtml(portrait)}</figure>` : ""}<div class="vo-colo-text"><h2>${esc(mainName)}${subName ? `<small${subNameLang}>${esc(subName)}</small>` : ""}</h2>
+${bio ? `<div class="vo-bios">${bio}</div>` : ""}
 ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}</p>` : ""}
 <div class="vo-ask"><b>${esc(P.askTitle)}</b>${P.ask.length ? `<p>${P.ask.map((line) => `<span class="vo-line">${phrased(line)}</span>`).join("")}</p>` : ""}${
       ask
-        ? `<p class="vo-ask-go"><a href="${esc(ask.path)}">作例と料金を見る</a>${ask.form ? `<a href="${esc(ask.path)}#form">フォームで相談する</a>` : ""}</p>`
-        : `<p><a href="${esc(P.askHref)}">フォームで相談する</a></p>`
+        ? `<p class="vo-ask-go"><a href="${esc(ask.path)}">${esc(copy.seeAsk)}</a>${ask.form ? `<a href="${esc(ask.path)}#form">${esc(copy.askByForm)}</a>` : ""}</p>`
+        : `<p><a href="${esc(P.askHref)}">${esc(copy.askByForm)}</a></p>`
     }</div>
-<p class="vo-note">${phrased("これは下書きです。江口さんにだけ見えていて、公開中のサイトは変わっていません。")}<a href="/?design=classic" data-vo-native>いまのサイトを見る</a></p></div>`;
+<p class="vo-note"${en ? ' lang="ja"' : ""}>${phrased(copy.draftNote)}<a href="${en ? "/en/about" : "/"}?design=classic" data-vo-native>${esc(copy.draftClassic)}</a></p></div>`;
     if (portrait) plates.set($(".vo-plate", colo), { photo: portrait, fit: true });
     home.appendChild(colo);
     sections = $$<HTMLElement>(".vo-sec", home);
@@ -800,12 +903,12 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     const cover = sections[0];
     if (!cover) return;
     const plate = $(".vo-plate", cover);
-    const en = $(".vo-en", cover);
+    const subEl = $(".vo-en", cover);
     const spans = chars($(".vo-nm", cover));
     if (reduce || skip || openingSeen || !plate) {
       if (plate) settle(plate);
       spans.forEach((span) => (span.style.opacity = "1"));
-      if (en) en.style.opacity = "1";
+      if (subEl) subEl.style.opacity = "1";
       root.classList.add("is-ready");
       return;
     }
@@ -823,7 +926,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     void Promise.all([fonts, wait(DEV * 0.7)]).then(() => {
       if (destroyed) return;
       showChars(spans, 0, 150, 900);
-      en?.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 650, duration: 1000, easing: EASE, fill: "forwards" });
+      subEl?.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 650, duration: 1000, easing: EASE, fill: "forwards" });
     });
     await developing;
     await wait(500);
@@ -832,28 +935,27 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
     openingSeen = true;
   }
 
-  /* ── 目次（縦組み） ── */
+  /* ── 目次（日本語の本は縦組み、英語の本は横組み） ── */
   let tocOpen = false;
   let tocPushed = false;
   function buildToc() {
     const rows = book.chapters.map((chapter, i) => ({
       href: chapter.path,
-      no: kanjiNumber(i + 1),
+      no: copy.chapterNo(i + 1),
       title: chapter.title,
-      // 縦組みの数だけだと頁の番号に見えるので、単位を添える（「五十三枚」）。
-      count: `${kanjiNumber(chapter.count)}枚`,
+      count: copy.tocPhotos(chapter.count),
       photo: chapter.cover,
     }));
     if (filmAll.length)
-      rows.push({ href: "/film", no: kanjiNumber(book.chapters.length + 1), title: "Film", count: `${kanjiNumber(filmAll.length)}コマ`, photo: null });
-    toc.innerHTML = `<button type="button" class="vo-close">閉じる</button><div class="vo-peek" aria-hidden="true"></div>
-<div class="vo-cols"><h2>目次</h2><ol>${rows
+      rows.push({ href: paths.film, no: copy.chapterNo(book.chapters.length + 1), title: "Film", count: copy.tocFrames(filmAll.length), photo: null });
+    toc.innerHTML = `<button type="button" class="vo-close">${esc(copy.close)}</button><div class="vo-peek" aria-hidden="true"></div>
+<div class="vo-cols"><h2>${esc(copy.contents)}</h2><ol>${rows
       .map(
         (r, n) =>
-          `<li style="--n:${n}"><a href="${esc(r.href)}" data-peek="${n}"><span class="vo-no">${r.no}</span><span class="vo-tt${isLatinTitle(r.title) ? " is-latin" : ""}">${titled(r.title)}</span><span class="vo-dots"></span><span class="vo-ct">${r.count}</span></a></li>`,
+          `<li style="--n:${n}"><a href="${esc(r.href)}" data-peek="${n}"><span class="vo-no">${esc(r.no)}</span><span class="vo-tt${isLatinTitle(r.title) ? " is-latin" : ""}"${jaMark(r.title, lang)}>${titled(r.title)}</span><span class="vo-dots"></span><span class="vo-ct">${esc(r.count)}</span></a></li>`,
       )
       .join("")}</ol></div>
-<div class="vo-more"><a href="/">表紙</a><a href="/info">プロフィール</a>${book.ask ? `<a href="${esc(book.ask.path)}">${esc(book.ask.title)}</a>` : `<a href="/info">撮影のご依頼</a>`}</div>`;
+<div class="vo-more"><a href="${esc(paths.home)}">${esc(copy.cover)}</a><a href="${esc(paths.info)}">${esc(copy.profile)}</a>${book.ask ? `<a href="${esc(book.ask.path)}">${esc(book.ask.title)}</a>` : `<a href="${esc(paths.info)}">${esc(VOLUME_DEFAULTS[lang].askTitle)}</a>`}${langLink("vo-lang")}</div>`;
     listen($(".vo-close", toc), "click", leaveToc);
     const peek = $(".vo-peek", toc);
     const shownPeek = new Map<number, HTMLImageElement>();
@@ -946,7 +1048,7 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
         t.style.setProperty("--r", ratio(photo));
         t.dataset.i = String(idx++);
         t.dataset.voTile = "";
-        t.setAttribute("aria-label", photo.alt ? `${photo.alt}（大きく見る）` : "写真を大きく見る");
+        t.setAttribute("aria-label", photo.alt ? copy.enlarge(photo.alt) : copy.enlargePhoto);
         tiles.set(t, photo);
         row.appendChild(t);
       }
@@ -959,33 +1061,35 @@ ${P.links.length ? `<p class="vo-links">${P.links.map((l) => `<a href="${esc(l.h
   /** 本の順で次に読む所（章 → Film → 撮影のご依頼 → 奥付）。 */
   function nextAfter(chapter: VolumeChapter | "film"): { href: string; title: string } {
     const ask = book.ask;
-    if (chapter !== "film" && chapter.kind === "ask") return { href: "/info", title: "プロフィール" };
+    if (chapter !== "film" && chapter.kind === "ask") return { href: paths.info, title: copy.profile };
     if (chapter !== "film") {
       const next = book.chapters[book.chapters.indexOf(chapter) + 1];
       if (next) return { href: next.path, title: next.title };
-      if (filmAll.length) return { href: "/film", title: "Film" };
+      if (filmAll.length) return { href: paths.film, title: "Film" };
     }
-    return ask ? { href: ask.path, title: ask.title } : { href: "/info", title: "プロフィール" };
+    return ask ? { href: ask.path, title: ask.title } : { href: paths.info, title: copy.profile };
   }
   function buildWork(chapter: VolumeChapter) {
     const index = book.chapters.indexOf(chapter);
     const isAsk = chapter.kind === "ask";
     const c = chapter.cover;
     const latin = isLatinTitle(chapter.title) ? " is-latin" : "";
+    const mark = jaMark(chapter.title, lang);
     const next = nextAfter(chapter);
     // 依頼で撮った作品（仕事）の頁から、その作品を添えて相談できる（今までの作品ページの「この作品について相談する」と同じ）。
     const askThis =
       chapter.kind === "work" && book.ask?.form
-        ? `<p class="vo-w-ask"><a href="${esc(book.ask.path)}?work=${encodeURIComponent(chapter.slug)}">この作品を添えて相談する</a></p>`
+        ? `<p class="vo-w-ask"><a href="${esc(book.ask.path)}?work=${encodeURIComponent(chapter.slug)}">${esc(copy.askThis)}</a></p>`
         : "";
     // 撮影のご依頼の頁は長いので、頭から相談のフォームへ一押しで行ける。
-    const toForm = isAsk && book.ask?.form ? `<p class="vo-w-ask"><a href="#vo-form" data-vo-jump>相談のフォームへ</a></p>` : "";
+    const toForm = isAsk && book.ask?.form ? `<p class="vo-w-ask"><a href="#vo-form" data-vo-jump>${esc(copy.toForm)}</a></p>` : "";
+    // 英語の本の中の日本語の詩・言葉（展示の文など）は、日本語の組み方のまま（lang="ja"）。
     workPg.innerHTML = `<div class="vo-inner"><div class="vo-w-top">${c ? plateHtml(c) : ""}
-<div class="vo-spine">${index >= 0 ? `<span class="vo-no">${kanjiNumber(index + 1)}</span>` : ""}<span class="vo-rule"></span><h2 class="vo-ttl${latin}">${titled(chapter.title)}</h2></div>
-<div class="vo-w-head"><h1 class="${latin.trim()}">${titled(chapter.title)}</h1><p>${chapter.meta.map(esc).join("　")}</p>${chapter.text ? `<div class="vo-w-text">${phrased(chapter.text)}</div>` : ""}${askThis}${toForm}</div></div>
-${isAsk && chapter.count > 0 ? `<h2 class="vo-a-ex">作例<small>${chapter.count}枚</small></h2>` : ""}<div class="vo-rows" aria-busy="true"></div>
-${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
-<div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(next.href)}"><small>次</small><b>${titled(next.title)}</b></a></div></div>`;
+<div class="vo-spine">${index >= 0 ? `<span class="vo-no">${esc(copy.chapterNo(index + 1))}</span>` : ""}<span class="vo-rule"></span><h2 class="vo-ttl${latin}"${mark}>${titled(chapter.title)}</h2></div>
+<div class="vo-w-head"><h1 class="${latin.trim()}"${mark}>${titled(chapter.title)}</h1><p>${metaLine(chapter.meta, lang)}</p>${chapter.text ? `<div class="vo-w-text"${jaMark(chapter.text, lang)}>${phrased(chapter.text)}</div>` : ""}${askThis}${toForm}</div></div>
+${isAsk && chapter.count > 0 ? `<h2 class="vo-a-ex">${esc(copy.examples)}<small>${esc(copy.photos(chapter.count))}</small></h2>` : ""}<div class="vo-rows" aria-busy="true"></div>
+${isAsk && book.ask ? askSectionsHtml(book.ask, copy, lang) : ""}
+<div class="vo-w-end"><a class="vo-back" href="${esc(paths.home)}" data-vo-back>${esc(copy.back)}</a><a class="vo-next" href="${esc(next.href)}"><small>${esc(copy.next)}</small><b${jaMark(next.title, lang)}>${titled(next.title)}</b></a></div></div>`;
     const plate = $(".vo-w-top .vo-plate", workPg);
     registerPlate(plate, c);
     return plate;
@@ -1016,6 +1120,9 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
         ? flyFrom
         : null;
     flyFrom = null;
+    // 言葉を切り替えて開き直したときは、頭の写真を現像し直さず、見ていた送り位置へ戻す（langHandoff）。
+    const back = resume?.view === "work" ? resume : null;
+    resume = null;
     const key = `w-${chapter.path}`;
     shown = key;
     if (view === "work" && !reduce) {
@@ -1033,12 +1140,19 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     filmPg.classList.add("is-off");
     const photos = chapter.photos ? Promise.resolve(chapter.photos) : deps.photosOf(chapter);
     photos.then(
-      (list) => fillWorkRows(chapter, list),
+      (list) => {
+        fillWorkRows(chapter, list);
+        if (!back || curWork !== chapter || destroyed) return;
+        // 写真の並びが決まってから送る（並ぶ前は頁が短い）。言葉で頁の長さが変わる撮影のご依頼は、
+        // 相談のフォームを見ていたならフォームへ。
+        if (back.form && $("#vo-form", workPg)) showForm(false);
+        else workPg.scrollTop = back.top;
+      },
       () => {
         const rows = $(".vo-rows", workPg);
         if (rows && curWork === chapter) {
           rows.removeAttribute("aria-busy");
-          rows.innerHTML = `<p class="vo-w-error" role="alert">写真を読み込めませんでした。<a href="${esc(chapter.path)}" data-vo-native>もう一度読み込む</a></p>`;
+          rows.innerHTML = `<p class="vo-w-error" role="alert">${esc(copy.loadFailed)}<a href="${esc(chapter.path)}" data-vo-native>${esc(copy.reload)}</a></p>`;
         }
       },
     );
@@ -1062,7 +1176,8 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       home.classList.add("is-off");
       setView("work");
       await frame();
-      if (plate) void develop(plate, 1300, chapter.dark);
+      if (plate && back) settle(plate);
+      else if (plate) void develop(plate, 1300, chapter.dark);
     }
     if (shown !== key || destroyed) return;
     if (chapter.kind === "ask") {
@@ -1127,7 +1242,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       done();
       return;
     }
-    const errors = inquiryErrors(fields);
+    const errors = inquiryErrors(fields, lang);
     let first: HTMLElement | null = null;
     for (const key of ["name", "email", "message"] as const) {
       const input = $<HTMLInputElement | HTMLTextAreaElement>(`[name="${key}"]`, formEl);
@@ -1143,7 +1258,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     sendingAsk = true;
     const button = $<HTMLButtonElement>(".vo-a-send button", formEl);
     button.setAttribute("aria-disabled", "true");
-    button.textContent = "送っています";
+    button.textContent = copy.sending;
     status.innerHTML = "";
     deps.track?.("contact_submit_start");
     let ok = false;
@@ -1154,7 +1269,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     }
     sendingAsk = false;
     button.removeAttribute("aria-disabled");
-    button.textContent = "送る";
+    button.textContent = copy.send;
     if (destroyed) return;
     if (ok) {
       deps.track?.("contact_submit_success");
@@ -1166,7 +1281,8 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     // 送れなかったら、書いた文を持ったままメールで送れる逃げ道を出す（今までの Contact と同じ）。
     const mailto = buildFailoverMailto(form.email, fields);
     status.innerHTML = `<p>${phrased(form.error)}</p>${
-      mailto ? `<p>${phrased("うまく送れないときは、メールでも受け付けています。")}<a href="${esc(mailto)}" data-vo-native>メールで送る</a></p>` : ""
+      // 英語の本は、文とリンクの間に文字の空白も置く（見た目の間は CSS の margin。読み上げ・写しで語がつながらないように）。
+      mailto ? `<p>${phrased(copy.mailFallback)}${en ? " " : ""}<a href="${esc(mailto)}" data-vo-native>${esc(copy.mailSend)}</a></p>` : ""
     }`;
   }
 
@@ -1294,7 +1410,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     $(".vo-v-prev", viewer).setAttribute("aria-disabled", String(cur === 0));
     $(".vo-v-next", viewer).setAttribute("aria-disabled", String(cur === last));
   }
-  const groundLabel = (night: boolean) => (night ? "背景を白に" : "背景を黒に");
+  const groundLabel = (night: boolean) => (night ? copy.toWhite : copy.toBlack);
   async function openViewer(
     list: VolumePhoto[],
     i: number,
@@ -1309,9 +1425,9 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
     const night = root.classList.contains("is-dark");
     viewer.classList.toggle("is-night", night);
     // 「閉じる」は目次と同じ右上。めくる「‹ ›」は親指の届く下に置く（2026-12-11、オーナー「もっと直感的に」）。
-    viewer.innerHTML = `<div class="vo-v-bg"></div><div class="vo-v-stage"></div><div class="vo-v-scroll" tabindex="0" aria-label="写真（左右の矢印キーでめくれます）">${list.map(() => '<div class="vo-v-snap"></div>').join("")}</div>
-<div class="vo-v-top"><span class="vo-v-ttl">${esc(title)}</span><span class="vo-v-tools"><button type="button" class="vo-v-ground">${groundLabel(night)}</button><button type="button" class="vo-v-close">閉じる</button></span></div>
-<div class="vo-v-pager"><button type="button" class="vo-v-prev" aria-label="前の写真"></button><span class="vo-v-n"></span><button type="button" class="vo-v-next" aria-label="次の写真"></button></div><div class="vo-v-line"></div>`;
+    viewer.innerHTML = `<div class="vo-v-bg"></div><div class="vo-v-stage"></div><div class="vo-v-scroll" tabindex="0" aria-label="${esc(copy.viewerScroll)}">${list.map(() => '<div class="vo-v-snap"></div>').join("")}</div>
+<div class="vo-v-top"><span class="vo-v-ttl"${jaMark(title, lang)}>${esc(title)}</span><span class="vo-v-tools"><button type="button" class="vo-v-ground">${esc(groundLabel(night))}</button><button type="button" class="vo-v-close">${esc(copy.close)}</button></span></div>
+<div class="vo-v-pager"><button type="button" class="vo-v-prev" aria-label="${esc(copy.prevPhoto)}"></button><span class="vo-v-n"></span><button type="button" class="vo-v-next" aria-label="${esc(copy.nextPhoto)}"></button></div><div class="vo-v-line"></div>`;
     count(i);
     viewer.hidden = false;
     // 下の頁の帯（「戻る」「目次」）は先に消す。一枚の画面の上の字（題・閉じる）と重ねて見せない。
@@ -1502,7 +1618,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       const sec = el(
         "section",
         "vo-roll",
-        `<h2><b>${esc(section.label)}</b><span>${section.frames.length}コマ</span></h2><div class="vo-strip" style="--fh:${h}px"></div>`,
+        `<h2><b${jaMark(section.label, lang)}>${esc(section.label)}</b><span>${esc(copy.frames(section.frames.length))}</span></h2><div class="vo-strip" style="--fh:${h}px"></div>`,
       );
       const strip = $(".vo-strip", sec);
       let row: VolumePhoto[] = [];
@@ -1515,7 +1631,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
           b.style.setProperty("--r", ratio(photo));
           b.dataset.i = String(n++);
           b.dataset.voTile = "";
-          b.setAttribute("aria-label", photo.alt ? `${photo.alt}（大きく見る）` : "コマを大きく見る");
+          b.setAttribute("aria-label", photo.alt ? copy.enlarge(photo.alt) : copy.enlargeFrame);
           tiles.set(b, photo);
           r.appendChild(b);
         }
@@ -1540,8 +1656,9 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
   }
   function buildFilm() {
     // 「大きさ」「地の色」では押すと何が起きるか分からないので、起きることをそのまま書く（2026-12-11）。
-    filmPg.innerHTML = `<div class="vo-f-head"><div><h1>Film</h1><p>ベタ焼き　${filmAll.length}コマ</p></div><div class="vo-f-tools"><button type="button" class="vo-f-smaller">小さく</button><button type="button" class="vo-f-larger">大きく</button><button type="button" class="vo-f-ground">${groundLabel(filmDark)}</button></div></div>
-<div class="vo-rolls"></div><div class="vo-w-end"><a class="vo-back" href="/" data-vo-back>戻る</a><a class="vo-next" href="${esc(nextAfter("film").href)}"><small>次</small><b>${esc(nextAfter("film").title)}</b></a></div>`;
+    const next = nextAfter("film");
+    filmPg.innerHTML = `<div class="vo-f-head"><div><h1>Film</h1><p>${metaLine([copy.sheets, copy.frames(filmAll.length)], lang)}</p></div><div class="vo-f-tools"><button type="button" class="vo-f-smaller">${esc(copy.smaller)}</button><button type="button" class="vo-f-larger">${esc(copy.larger)}</button><button type="button" class="vo-f-ground">${esc(groundLabel(filmDark))}</button></div></div>
+<div class="vo-rolls"></div><div class="vo-w-end"><a class="vo-back" href="${esc(paths.home)}" data-vo-back>${esc(copy.back)}</a><a class="vo-next" href="${esc(next.href)}"><small>${esc(copy.next)}</small><b${jaMark(next.title, lang)}>${esc(next.title)}</b></a></div>`;
     layoutFilm();
     const sizeButtons = () => {
       $(".vo-f-smaller", filmPg).setAttribute("aria-disabled", String(filmSize === 0));
@@ -1578,6 +1695,9 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       filmBuilt = true;
       buildFilm();
     }
+    // 言葉を切り替えて開き直したときは、見ていた送り位置へ（コマの並びは言葉で変わらない）。
+    if (resume?.view === "film") filmPg.scrollTop = resume.top;
+    resume = null;
     await frame();
     if (view !== "film") return;
     filmPg.classList.remove("is-off");
@@ -1589,6 +1709,8 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
   function route(path: string) {
     if (destroyed) return;
     currentPath = path;
+    // 帯と目次の「English」「日本語」は、いま開いている頁の、もう一方の言葉の住所へ。
+    for (const link of $$<HTMLAnchorElement>("[data-vo-lang]", root)) link.setAttribute("href", langHref(path));
     if (V.open) void closeViewer();
     if (window.location.hash === "#mokuji") void openToc();
     else void closeToc();
@@ -1632,7 +1754,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
   /** 「戻る」：本の中から来たなら履歴を一つ戻る（スマホの「戻る」と同じ）。住所から直接来たなら本の見開きへ。 */
   function goBack() {
     if ((history.state as { voIn?: number } | null)?.voIn) history.back();
-    else deps.navigate("/");
+    else deps.navigate(paths.home);
   }
 
   // 本の中のリンク：ページを読み込み直さずに移る。目次の中から移るときは、目次の履歴を置き換える。
@@ -1664,9 +1786,24 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       goBack();
       return;
     }
+    const fromToc = tocOpen;
+    if (a.hasAttribute("data-vo-lang")) {
+      // 言葉の切り替え：同じ頁の、もう一方の言葉の本へ。本を組み直して始め直すので、見ていた所を渡す。
+      // 移った先の「戻る」は、その言葉の本の表紙へ（本の中から来た印は付けない）。
+      const form = $("#vo-form", workPg);
+      langHandoff = {
+        view,
+        section: current,
+        top: view === "work" ? workPg.scrollTop : view === "film" ? filmPg.scrollTop : 0,
+        form: view === "work" && !!form && form.getBoundingClientRect().top < window.innerHeight * 0.6,
+        filmSize,
+        filmDark,
+      };
+      deps.navigate(href, { replace: fromToc, state: null });
+      return;
+    }
     // 見開きの写真か「見る」を押したら、その見開きの写真が作品の頭へ移る（openWork）。
     flyFrom = a.closest(".vo-spread")?.querySelector<HTMLImageElement>("a.vo-fig .vo-plate img") ?? null;
-    const fromToc = tocOpen;
     if (href === currentPath) {
       // 同じ住所：表紙なら頭（または奥付）へ送るだけ。
       if (fromToc) leaveToc();
@@ -1828,12 +1965,28 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
   ground();
   const start = volumeRoute(initialPath, book.chapters, book.ask, window.location.search);
   const deep = !!start && !(start.view === "home" && start.anchor === null);
+  // 言葉を切り替えて始め直したときは、見ていた所から開く（langHandoff）。
+  const handoff = langHandoff;
+  langHandoff = null;
+  if (handoff) {
+    filmSize = handoff.filmSize;
+    filmDark = handoff.filmDark;
+    resume = handoff.view !== "home" && start?.view === handoff.view ? handoff : null;
+  }
   if (window.location.hash === "#mokuji") void openToc();
   // 先読みは表紙の写真が出てから（表紙の写真と回線を取り合わない）。
-  void opening(deep).then(() => {
+  void opening(deep || !!handoff).then(() => {
     if (!destroyed) ahead(0);
   });
-  if (start?.view === "home" && start.anchor === "info") home.scrollTop = $(".vo-colophon", home).offsetTop;
+  const backTo = handoff?.view === "home" && start?.view === "home" ? sections[handoff.section] : undefined;
+  if (backTo) {
+    // 見ていた見開き。写真は現像し直さず、そのまま出す。
+    const plate = $(".vo-plate", backTo);
+    if (plate) settle(plate);
+    if (backTo.classList.contains("vo-film-sp")) fillSheet(backTo);
+    backTo.classList.add("is-on");
+    home.scrollTop = backTo.offsetTop;
+  } else if (start?.view === "home" && start.anchor === "info") home.scrollTop = $(".vo-colophon", home).offsetTop;
   else if (deep) route(initialPath);
 
   return {
@@ -1848,7 +2001,8 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask) : ""}
       html.classList.remove("vo-on", "vo-dark");
       if (themeMeta && themeBefore !== null) themeMeta.content = themeBefore;
       root.innerHTML = "";
-      root.classList.remove("vo", "is-dark", "is-ready");
+      root.classList.remove("vo", "is-dark", "is-ready", "is-en");
+      root.removeAttribute("lang");
       delete root.dataset.kbd;
       delete root.dataset.view;
     },

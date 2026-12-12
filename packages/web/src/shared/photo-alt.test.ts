@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { photoAltText } from "./photo-alt";
+import { photoAltText, photoAltTextEn } from "./photo-alt";
 
 test("returns the title verbatim when present", () => {
   expect(photoAltText({ title: "夕暮れの街" }, { photographerName: "江口秋" })).toBe(
@@ -131,4 +131,26 @@ test("デジタルは従来どおり撮影日として言える", () => {
       { photographerName: "江口秋" },
     ),
   ).toBe("江口秋が2024年8月に撮影した写真");
+});
+
+test("英語の代替文：題・説明は英語で書いてあるときだけ使い、日本語なら英語の一文を組む", () => {
+  expect(photoAltTextEn({ title: "Evening street" }, { photographerName: "Aki Eguchi" })).toBe("Evening street");
+  expect(
+    photoAltTextEn(
+      { title: "夕暮れの街", shotAt: "2024-08-19T13:47:04", filmType: "デジタル" },
+      { photographerName: "Aki Eguchi", seriesName: "Ishigaki Island" },
+    ),
+  ).toBe("Photograph from the Ishigaki Island series, taken by Aki Eguchi in August 2024");
+  expect(photoAltTextEn({}, { photographerName: "Aki Eguchi" })).toBe("Photograph by Aki Eguchi");
+  expect(photoAltTextEn({}, {})).toBe("Photograph");
+});
+
+test("英語の代替文：フィルムの日付は複写した日として言う", () => {
+  expect(
+    photoAltTextEn(
+      { shotAt: "2024-08-19T13:47:04", filmType: "フィルム" },
+      { photographerName: "Aki Eguchi", seriesName: "SICF" },
+    ),
+  ).toBe("Film photograph from the SICF series by Aki Eguchi (scanned August 2024)");
+  expect(photoAltTextEn({ filmType: "フィルム", shotAt: "not-a-date" }, {})).toBe("Film photograph");
 });

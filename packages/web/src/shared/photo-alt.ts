@@ -74,6 +74,53 @@ export function photoAltText(
     : `${bySomeone}${scanned}`;
 }
 
+const CJK_TEXT = /[\p{Script=Han}\u3040-\u30ff]/u;
+const MONTHS_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * 英語のページの代替文（2026-12-12、「一冊の写真集」の英語の本）。組み方は photoAltText と同じ
+ * （題 → 読み上げの言葉 → 説明 → 作品・撮影者・時期から組む一文）。管理画面で書いた題・説明が
+ * 日本語なら、英語のページでは使わずに英語の一文を組む（代替文には言葉の印を付けられず、
+ * 英語の読み上げが日本語の文を読めないため）。分類（categoryLabel）は日本語の名前なので使わない。
+ */
+export function photoAltTextEn(photo: AltTextPhoto, ctx: AltTextContext = {}): string {
+  for (const own of [photo.title, photo.alt, photo.description]) {
+    const value = own?.trim();
+    if (value && !CJK_TEXT.test(value)) return value;
+  }
+  const photographer = ctx.photographerName?.trim();
+  const series = ctx.seriesName?.trim();
+  const when = shotAtLabelEn(photo.shotAt);
+  const isFilm = photo.filmType?.trim() === "フィルム";
+  const subject = isFilm ? "Film photograph" : "Photograph";
+  const from = series ? ` from the ${series} series` : "";
+  // フィルムの日付は複写した日（photoAltText と同じ判断）。撮影の時期は分かるふりをしない。
+  if (isFilm) return `${subject}${from}${photographer ? ` by ${photographer}` : ""}${when ? ` (scanned ${when})` : ""}`;
+  const by = photographer ? ` by ${photographer}` : "";
+  return when ? `${subject}${from}, taken${by} in ${when}` : `${subject}${from}${by}`;
+}
+
+/** 「August 2024」。日付として読めなければ空文字（日は出さない。shotAtLabel と同じ理由）。 */
+function shotAtLabelEn(shotAt?: string | Date | null): string {
+  if (!shotAt) return "";
+  const d = shotAt instanceof Date ? shotAt : new Date(shotAt);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${MONTHS_EN[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 // 「江口秋が」/ 撮影者不明なら空。文の骨格を1か所に寄せる。
 function photographerPrefix(photographer?: string): string {
   return photographer ? `${photographer}が` : "";

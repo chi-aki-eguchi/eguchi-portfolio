@@ -734,6 +734,16 @@ export function startVolume(
   let filmDark = true;
   /** 言葉を切り替えて始め直したときの、作品・Film の送り位置（始めるところで langHandoff から受け取る）。 */
   let resume: LangHandoff | null = null;
+  /**
+   * 作品と Film の頁で、送った向きを読む起点（いちばん最近の送り位置）。下へ送ると帯が隠れ、上へ戻すと出る。
+   * プログラムで送り位置を変えたとき（言葉を切り替えて同じ所から開く、相談のフォームへ送る、作品の頭へ戻す）は、
+   * 着いた所を起点にする。起点が前のまま（はじめは 0）だと、次の小さな送りを「下へ大きく送った」と読み、
+   * 言葉を切り替えた1秒ほどあとに帯が消えていた（2026-12-12、本番で確かめて見つけた）。
+   */
+  const lastTop = new WeakMap<HTMLElement, number>();
+  function settleBand(pg: HTMLElement) {
+    lastTop.set(pg, pg.scrollTop);
+  }
   const filmAll = book.film.flatMap((section) => section.frames);
 
   function ground() {
@@ -1136,6 +1146,7 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask, copy, lang) : ""}
     const plate = buildWork(chapter);
     workPg.hidden = false;
     workPg.scrollTop = 0;
+    settleBand(workPg);
     workPg.classList.remove("is-off");
     filmPg.classList.add("is-off");
     const photos = chapter.photos ? Promise.resolve(chapter.photos) : deps.photosOf(chapter);
@@ -1146,7 +1157,10 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask, copy, lang) : ""}
         // 写真の並びが決まってから送る（並ぶ前は頁が短い）。言葉で頁の長さが変わる撮影のご依頼は、
         // 相談のフォームを見ていたならフォームへ。
         if (back.form && $("#vo-form", workPg)) showForm(false);
-        else workPg.scrollTop = back.top;
+        else {
+          workPg.scrollTop = back.top;
+          settleBand(workPg);
+        }
       },
       () => {
         const rows = $(".vo-rows", workPg);
@@ -1214,7 +1228,11 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask, copy, lang) : ""}
     const section = $("#vo-form", workPg);
     if (!section) return;
     const top = section.getBoundingClientRect().top - workPg.getBoundingClientRect().top + workPg.scrollTop - band.offsetHeight - 8;
-    workPg.scrollTo({ top: Math.max(0, top), behavior: smooth && !reduce ? "smooth" : "auto" });
+    const glide = smooth && !reduce;
+    workPg.scrollTo({ top: Math.max(0, top), behavior: glide ? "smooth" : "auto" });
+    // すぐ着く送り（言葉を切り替えて開き直したときなど）は、着いた所を帯の起点に。なめらかに送るときは、
+    // 人が下へ送ったのと同じく、送る向きで帯が隠れる。
+    if (!glide) settleBand(workPg);
   }
   /** 相談のフォームへ送る。読み上げとキーボードの注目は、フォームの見出しへ。 */
   function jumpToForm(smooth: boolean) {
@@ -1696,7 +1714,10 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask, copy, lang) : ""}
       buildFilm();
     }
     // 言葉を切り替えて開き直したときは、見ていた送り位置へ（コマの並びは言葉で変わらない）。
-    if (resume?.view === "film") filmPg.scrollTop = resume.top;
+    if (resume?.view === "film") {
+      filmPg.scrollTop = resume.top;
+      settleBand(filmPg);
+    }
     resume = null;
     await frame();
     if (view !== "film") return;
@@ -1868,15 +1889,15 @@ ${isAsk && book.ask ? askSectionsHtml(book.ask, copy, lang) : ""}
     turn(e.key === " " && e.shiftKey ? -1 : d);
   });
   for (const pg of [workPg, filmPg]) {
-    let last = 0;
     listen(
       pg,
       "scroll",
       () => {
         const y = pg.scrollTop;
+        const last = lastTop.get(pg) ?? 0;
         if (Math.abs(y - last) < 6) return;
         band.classList.toggle("is-away", y > last && y > 90);
-        last = y;
+        lastTop.set(pg, y);
       },
       { passive: true },
     );

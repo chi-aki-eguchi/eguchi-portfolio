@@ -208,6 +208,25 @@ export async function ensureExhibitionVisits(db: ColumnRunner): Promise<void> {
   }
 }
 
+/**
+ * ひとコマ東京の表（2026-12-12、shared/oneframe.ts）。Turso では drizzle の migration を走らせないので、
+ * 無ければここで作る。形は `drizzle/0012_oneframe.sql` と列・型・索引をそろえる。
+ */
+export const ONEFRAME_TABLE_SQL = [
+  "CREATE TABLE IF NOT EXISTS `oneframe_frames` (\n\t`serial` text PRIMARY KEY NOT NULL,\n\t`roll` text NOT NULL,\n\t`frame_no` integer NOT NULL,\n\t`photo_id` integer NOT NULL,\n\t`secret` integer DEFAULT false NOT NULL,\n\t`state` text DEFAULT 'home' NOT NULL,\n\t`place` text,\n\t`out_at` text,\n\t`lit_at` text\n)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS `oneframe_frames_roll_no_idx` ON `oneframe_frames` (`roll`,`frame_no`)",
+  "CREATE TABLE IF NOT EXISTS `oneframe_rolls` (\n\t`roll` text PRIMARY KEY NOT NULL,\n\t`series_id` integer NOT NULL,\n\t`is_open` integer DEFAULT false NOT NULL,\n\t`shop_url` text,\n\t`price` integer,\n\t`created_at` text NOT NULL\n)",
+] as const;
+
+export async function ensureOneframe(db: ColumnRunner): Promise<void> {
+  try {
+    for (const stmt of ONEFRAME_TABLE_SQL) await db.run(sql.raw(stmt));
+  } catch (e) {
+    // 1つの表の失敗で起動全体を止めない。ひとコマ東京のページが 500 を返して気づける。
+    console.warn("[migrate] ひとコマ東京の表の用意に失敗:", e);
+  }
+}
+
 async function ensureTursoColumns(): Promise<void> {
   const { db } = await import("./libsql");
   await ensureColumnsExist(db);
@@ -215,6 +234,7 @@ async function ensureTursoColumns(): Promise<void> {
   await ensureColumnsExist(db, [["series", "content", "text"]]);
   await ensureSeriesPhotos(db, { createTable: true });
   await ensureExhibitionVisits(db);
+  await ensureOneframe(db);
 }
 
 export async function runStartupMigrations(): Promise<void> {

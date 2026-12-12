@@ -158,6 +158,15 @@ describe("app.tsx と各一覧の突き合わせ", () => {
     expect(htmlStatusForSpaPath("/film/1", { filmPage: true })).toBe(404);
   });
 
+  test("ひとコマ東京は、公開中のロールのページだけが在る", () => {
+    for (const path of ["/roll/01", "/f/ABC23456", "/f/abc23456"]) {
+      expect(htmlStatusForSpaPath(path, { oneframeFound: true })).toBe(200);
+      expect(htmlStatusForSpaPath(path, {})).toBe(404);
+    }
+    expect(htmlStatusForSpaPath("/roll/1", { oneframeFound: true })).toBe(404);
+    expect(htmlStatusForSpaPath("/f/ABC230", { oneframeFound: true })).toBe(404);
+  });
+
   test("東京の撮影プランは、オーナー本人のサイトにだけ在る（3言語とも）", () => {
     for (const path of ["/tokyo", "/tokyo/en", "/tokyo/ja", "/tokyo/"]) {
       expect(htmlStatusForSpaPath(path, { ownerSite: true })).toBe(200);

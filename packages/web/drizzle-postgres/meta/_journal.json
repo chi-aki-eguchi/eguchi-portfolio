@@ -64,6 +64,13 @@
       "when": 1795583731055,
       "tag": "0008_photo_zoom_size",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797055059041,
+      "tag": "0009_oneframe",
+      "breakpoints": true
     }
   ]
 }

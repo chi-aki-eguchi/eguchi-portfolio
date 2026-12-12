@@ -39,9 +39,10 @@ export function comparableAnalyticsRoutePath(rawPath: string): string {
 /** Remove query/fragment and collapse identifiers that are not needed in GA. */
 export function analyticsPagePath(rawPath: string): string {
   const routePath = analyticsRoutePath(rawPath);
-  return /^\/photo\/[1-9]\d{0,8}$/.test(routePath)
-    ? "/photo/:id"
-    : routePath;
+  if (/^\/photo\/[1-9]\d{0,8}$/.test(routePath)) return "/photo/:id";
+  // ひとコマ東京の QR の先。番号札は灯す権利そのものなので、計測へ送らない。
+  if (/^\/f\/[^/]+$/.test(routePath)) return "/f/:serial";
+  return routePath;
 }
 
 /** Dynamic routes need an API success signal before an SPA page view is valid. */
@@ -49,7 +50,9 @@ export function isAnalyticsDynamicPath(rawPath: string): boolean {
   const routePath = analyticsRoutePath(rawPath);
   return (
     /^\/(?:series|work)\/[^/]+$/.test(routePath) ||
-    /^\/photo\/[1-9]\d{0,8}$/.test(routePath)
+    /^\/photo\/[1-9]\d{0,8}$/.test(routePath) ||
+    // ひとコマ東京のラインナップ。公開中のロールだと API で分かってから数える。
+    /^\/roll\/\d{2}$/.test(routePath)
   );
 }
 
@@ -59,6 +62,7 @@ export function isAnalyticsPublicPath(rawPath: string): boolean {
   return (
     TRACKABLE_STATIC_PATHS.has(normalized) ||
     /^\/(?:series|work)\/[^/]+$/.test(normalized) ||
-    normalized === "/photo/:id"
+    normalized === "/photo/:id" ||
+    /^\/roll\/\d{2}$/.test(normalized)
   );
 }

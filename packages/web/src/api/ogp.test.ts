@@ -302,6 +302,18 @@ describe("injectOgp robots policy", () => {
     expect(unknown).toContain("お探しのページは見つかりませんでした。");
   });
 
+  test("ひとコマ東京：QR の先には GA を入れず、ラインナップは数える", () => {
+    const site = { siteUrl: "https://akieguchi.com" };
+    const found = { title: "ひとコマ東京", desc: "d", indexable: false };
+    const holder = injectOgp(page, site, "/f/ABC23456", "", found);
+    expect(robotsOf(holder)).toBe("noindex, follow");
+    expect(holder).not.toContain("googletagmanager.com");
+    expect(holder).not.toContain("gtag(");
+    const roll = injectOgp(page, site, "/roll/01", "", { ...found, title: "ひとコマ東京 Roll 01" });
+    expect(roll).toContain("googletagmanager.com");
+    expect(roll).toContain("gtag('event','page_view'");
+  });
+
   test("a transiently unresolved detail route bootstraps GA without counting a soft-404", () => {
     const unresolved = injectOgp(
       page,

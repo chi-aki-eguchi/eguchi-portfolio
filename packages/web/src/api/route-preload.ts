@@ -66,6 +66,9 @@ const DYNAMIC_ROUTES: [RegExp, string][] = [
   // 併走中に追加された写真詳細も、app.tsx の lazy import と同じチャンクへ。
   // 実在判定と数値idの検証はサーバ側が担い、ここは先読み先だけを決める。
   [/^\/photo\/[^/]+$/, "src/web/pages/photo-detail.tsx"],
+  // ひとコマ東京（2026-12-12、shared/oneframe.ts）。ラインナップと QR の先は同じページ。
+  [/^\/roll\/[^/]+$/, "src/web/pages/oneframe.tsx"],
+  [/^\/f\/[^/]+$/, "src/web/pages/oneframe.tsx"],
 ];
 
 /**

@@ -12,6 +12,8 @@ describe("analytics route path handling", () => {
       "/portfolio-kit/guide",
     );
     expect(analyticsPagePath("/photo/123?view=full")).toBe("/photo/:id");
+    // ひとコマ東京の番号札は、灯す権利そのもの。計測へ送らない。
+    expect(analyticsPagePath("/f/ABC23456")).toBe("/f/:serial");
   });
 
   test("keeps dynamic SPA routes in dynamic mode", () => {
@@ -21,6 +23,14 @@ describe("analytics route path handling", () => {
       .toBe(true);
     expect(isAnalyticsDynamicPath("/portfolio-kit/guide"))
       .toBe(false);
+  });
+
+  test("ひとコマ東京：ラインナップは動く道として数え、QR の先は数えない", () => {
+    expect(isAnalyticsDynamicPath("/roll/01")).toBe(true);
+    expect(isAnalyticsPublicPath("/roll/01")).toBe(true);
+    expect(isAnalyticsPublicPath("/roll/1")).toBe(false);
+    expect(isAnalyticsDynamicPath("/f/ABC23456")).toBe(false);
+    expect(isAnalyticsPublicPath("/f/ABC23456")).toBe(false);
   });
 
   test("recognizes public routes with guide for analytics", () => {

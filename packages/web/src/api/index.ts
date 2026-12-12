@@ -114,6 +114,31 @@ import {
 import { readExhibitionAsset } from "./exhibition-assets";
 import { addExhibitionNote, readExhibitionVisits } from "./exhibition-visits";
 import {
+  lightFrame,
+  oneframeMisses,
+  readFrameBySerial,
+  readFrames,
+  readRollRow,
+  readSeriesChoices,
+  setupRoll,
+  updateFrame,
+  updateRoll,
+  type FramePhotoRow,
+} from "./oneframe";
+import {
+  cleanShopUrl,
+  cleanPrice,
+  frameLabel,
+  isFrameState,
+  isPlace,
+  isRollId,
+  normalizeSerial,
+  publicFrameView,
+  type OneframePhoto,
+  type PublicFrame,
+  type PublicRoll,
+} from "../shared/oneframe";
+import {
   StorageConfigError,
   STORAGE_NOT_CONFIGURED_CODE,
   STORAGE_NOT_CONFIGURED_MESSAGE,
@@ -989,6 +1014,13 @@ function passwordMatches(input: unknown): boolean {
 const loginFails = new Map<string, { count: number; first: number }>();
 /** 展示のひとことは、1つの IP から10分に6件まで（機械の連投を止める）。 */
 const allowExhibitionNote = createWindowLimiter({ windowMs: 10 * 60 * 1000, max: 6 });
+/** ひとコマ東京の「灯す」は、1つの IP から10分に10回まで（番号札の総当たりを止める）。 */
+const allowOneframeLight = createWindowLimiter({ windowMs: 10 * 60 * 1000, max: 10 });
+
+/** ひとコマ東京のコマの写真を、公開の形にする（管理専用の列は出さない）。 */
+function oneframePhoto(p: FramePhotoRow | null): OneframePhoto | null {
+  return p ? { url: p.url, width: p.width, height: p.height, rotationDeg: p.rotationDeg } : null;
+}
 function clientIp(c: any): string {
   return clientIpFrom(
     c.req.header("x-forwarded-for"),
@@ -1960,6 +1992,136 @@ const app = new Hono()
     return c.json({ ok: true });
   })
   .get("/admin/exhibition-visits", requireAdmin, async (c) => c.json(await readExhibitionVisits()))
+
+  // ── ひとコマ東京（shared/oneframe.ts）────────────────────
+  // ラインナップ。公開中のロールだけ。番号札は出さない（番号札を持つ人だけが灯せる）。
+  .get("/oneframe/rolls/:roll", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const roll = c.req.param("roll");
+    if (!isRollId(roll)) return c.json({ error: "見つかりませんでした。" }, 404);
+    const row = await readRollRow(roll);
+    if (!row?.isOpen) return c.json({ error: "見つかりませんでした。" }, 404);
+    const frames = await readFrames(roll);
+    const body: PublicRoll = {
+      roll,
+      total: frames.length,
+      shopUrl: row.shopUrl ?? null,
+      price: row.price ?? null,
+      frames: frames.map((f) => publicFrameView(f, oneframePhoto(f.photo))),
+    };
+    return c.json(body, 200);
+  })
+  // QR の先。番号札のコマ1つ。
+  .get("/oneframe/frames/:serial", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const ip = clientIp(c);
+    // 番号札の外れを確かめ続ける IP は止める（在るものを開き直す人は数えない）。
+    if (oneframeMisses.blocked(ip)) return c.json({ error: "少し時間をおいて、もう一度お願いします。" }, 429);
+    const serial = normalizeSerial(c.req.param("serial"));
+    const found = serial ? await readFrameBySerial(serial) : null;
+    if (!found?.roll.isOpen) {
+      if (serial) oneframeMisses.miss(ip);
+      return c.json({ error: "見つかりませんでした。" }, 404);
+    }
+    // 番号札を持つ人のページなので、出たシークレットの写真も見せる。
+    const view = publicFrameView(found.frame, oneframePhoto(found.frame.photo), { holder: true });
+    const body: PublicFrame = { roll: found.roll.roll, total: found.total, ...view };
+    return c.json(body, 200);
+  })
+  // 届いた人が場所を残す（任意）。名前・住所・連絡先・IP は保存しない。
+  .post("/oneframe/frames/:serial/place", async (c) => {
+    const ip = clientIp(c);
+    if (oneframeMisses.blocked(ip) || !allowOneframeLight(ip)) {
+      return c.json({ error: "少し時間をおいて、もう一度お願いします。" }, 429);
+    }
+    const serial = normalizeSerial(c.req.param("serial"));
+    const body = (await c.req.json().catch(() => null)) as { place?: unknown; _gotcha?: unknown } | null;
+    // 人には見えない欄が埋まっていたら機械なので、受け取ったふりだけする。
+    if (typeof body?._gotcha === "string" && body._gotcha.trim()) return c.json({ ok: true, place: null });
+    if (!serial) return c.json({ error: "見つかりませんでした。" }, 404);
+    if (!isPlace(body?.place)) return c.json({ error: "場所を選んでください。" }, 400);
+    const result = await lightFrame(serial, body.place);
+    if (result === "missing") {
+      oneframeMisses.miss(ip);
+      return c.json({ error: "見つかりませんでした。" }, 404);
+    }
+    if (result === "not-out") return c.json({ error: "このコマは、まだ箱の中にあります。" }, 409);
+    if (result === "already") return c.json({ error: "このコマは、もう灯っています。" }, 409);
+    return c.json({ ok: true, place: body.place }, 200);
+  })
+  // 持ち主の画面。シークレットも番号札も、写真が公開かどうかも出す。
+  .get("/admin/oneframe/rolls/:roll", requireAdmin, async (c) => {
+    const roll = c.req.param("roll");
+    if (!isRollId(roll)) return c.json({ error: "ロールの番号が正しくありません。" }, 400);
+    const [row, frames, series] = await Promise.all([readRollRow(roll), readFrames(roll), readSeriesChoices()]);
+    return c.json(
+      {
+        roll: row
+          ? { roll: row.roll, seriesId: row.seriesId, isOpen: row.isOpen, shopUrl: row.shopUrl ?? null, price: row.price ?? null }
+          : null,
+        frames: frames.map((f) => ({
+          ...publicFrameView(f, oneframePhoto(f.photo)),
+          // 持ち主にはシークレットの写真も見せる。
+          photo: oneframePhoto(f.photo),
+          serial: f.serial,
+          photoId: f.photoId,
+          photoMissing: !f.photo,
+          photoPublished: !!f.photo?.isPublished,
+          photoTitle: f.photo?.title ?? "",
+          outAt: f.outAt,
+          litAt: f.litAt,
+          label: frameLabel(f.frameNo),
+        })),
+        series,
+      },
+      200,
+    );
+  })
+  .post("/admin/oneframe/rolls/:roll/setup", requireAdmin, async (c) => {
+    const roll = c.req.param("roll");
+    if (!isRollId(roll)) return c.json({ error: "ロールの番号が正しくありません。" }, 400);
+    const body = (await c.req.json().catch(() => null)) as { seriesId?: unknown } | null;
+    const seriesId = typeof body?.seriesId === "number" && Number.isSafeInteger(body.seriesId) ? body.seriesId : null;
+    if (seriesId == null) return c.json({ error: "シリーズを選んでください。" }, 400);
+    const result = await setupRoll(roll, seriesId);
+    if (!result.ok) return c.json({ error: result.error }, result.status);
+    return c.json({ ok: true, frames: result.frames, reprint: result.reprint, dropped: result.dropped }, 200);
+  })
+  .post("/admin/oneframe/rolls/:roll", requireAdmin, async (c) => {
+    const roll = c.req.param("roll");
+    if (!isRollId(roll)) return c.json({ error: "ロールの番号が正しくありません。" }, 400);
+    const body = (await c.req.json().catch(() => null)) as { isOpen?: unknown; shopUrl?: unknown; price?: unknown } | null;
+    const patch: { isOpen?: boolean; shopUrl?: string | null; price?: number | null } = {};
+    if (body?.isOpen !== undefined) {
+      if (typeof body.isOpen !== "boolean") return c.json({ error: "公開の指定が正しくありません。" }, 400);
+      patch.isOpen = body.isOpen;
+    }
+    if (body?.shopUrl !== undefined) {
+      const url = cleanShopUrl(body.shopUrl);
+      if (url === undefined) return c.json({ error: "売り場の住所は https:// で始まる形で入れてください。" }, 400);
+      patch.shopUrl = url;
+    }
+    if (body?.price !== undefined) {
+      const price = cleanPrice(body.price);
+      if (price === undefined) return c.json({ error: "値段は 100〜100,000 円の数字で入れてください。" }, 400);
+      patch.price = price;
+    }
+    if (!(await updateRoll(roll, patch))) return c.json({ error: "先にロールを組んでください。" }, 404);
+    return c.json({ ok: true }, 200);
+  })
+  .post("/admin/oneframe/frames/:serial", requireAdmin, async (c) => {
+    const serial = normalizeSerial(c.req.param("serial"));
+    if (!serial) return c.json({ error: "見つかりませんでした。" }, 404);
+    const body = (await c.req.json().catch(() => null)) as { state?: unknown; clearPlace?: unknown } | null;
+    const patch: { state?: "home" | "out"; clearPlace?: boolean } = {};
+    if (body?.state !== undefined) {
+      if (!isFrameState(body.state)) return c.json({ error: "状態の指定が正しくありません。" }, 400);
+      patch.state = body.state;
+    }
+    if (body?.clearPlace === true) patch.clearPlace = true;
+    if (!(await updateFrame(serial, patch))) return c.json({ error: "見つかりませんでした。" }, 404);
+    return c.json({ ok: true }, 200);
+  })
   .post("/admin/settings", requireAdmin, async (c) => {
     const body = await c.req.json();
     if (!isSettingsPayload(body))

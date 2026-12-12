@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index, primaryKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // 写真テーブル
 export const photos = sqliteTable(
@@ -186,3 +186,35 @@ export const exhibitionNotes = sqliteTable("exhibition_notes", {
   message: text("message").notNull(),
   createdAt: text("created_at").notNull(),
 });
+
+// ひとコマ東京（2026-12-12、shared/oneframe.ts）。ロール1本 = 管理画面のシリーズ1本。
+// 並びはシリーズで決め、「始める」を押したときにコマの番号と番号札（serial）をここへ固める。
+export const oneframeRolls = sqliteTable("oneframe_rolls", {
+  roll: text("roll").primaryKey(), // "01"
+  seriesId: integer("series_id").notNull(),
+  // 公開するか。閉じているあいだは、ラインナップも QR の先も「見つかりませんでした」。
+  isOpen: integer("is_open", { mode: "boolean" }).notNull().default(false),
+  // 売り場（BASE）の住所。ラインナップの「引く」の行き先。まだ無ければ null。
+  shopUrl: text("shop_url"),
+  // 1回の値段（円・税込・国内送料込み）。ラインナップの「引く」の近くに出す。まだ無ければ null。
+  price: integer("price"),
+  createdAt: text("created_at").notNull(),
+});
+
+// ロールの1コマ。state は "home"（箱の中）か "out"（出た）。place が入ると灯る。
+// 届いた人の名前・住所・連絡先・IP は持たない。
+export const oneframeFrames = sqliteTable(
+  "oneframe_frames",
+  {
+    serial: text("serial").primaryKey(),
+    roll: text("roll").notNull(),
+    frameNo: integer("frame_no").notNull(),
+    photoId: integer("photo_id").notNull(),
+    secret: integer("secret", { mode: "boolean" }).notNull().default(false),
+    state: text("state").notNull().default("home"),
+    place: text("place"),
+    outAt: text("out_at"),
+    litAt: text("lit_at"),
+  },
+  (t) => [uniqueIndex("oneframe_frames_roll_no_idx").on(t.roll, t.frameNo)],
+);

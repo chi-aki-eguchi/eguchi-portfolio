@@ -2,6 +2,7 @@ import { OWNER_SERVICE_TITLE } from "../shared/site-title";
 import { developDoorCopy, isDevelopDesignValue, isDevelopOnlyPath } from "../shared/develop-structure";
 import { EXHIBITION_LIST_PATH, EXHIBITION_NAV_LABEL, publicExhibitions } from "../shared/exhibitions";
 import { FILM_LISTED, FILM_PATH, FILM_TITLE, filmPageAvailable } from "../shared/film";
+import { isOneframePath } from "../shared/oneframe";
 import { portfolioPlans } from "../shared/portfolio-product";
 import {
   DEFAULT_SITE_URL as SITE_URL_DEFAULT,
@@ -692,6 +693,8 @@ export function injectOgp(
       (pathname.startsWith(`${EXHIBITION_LIST_PATH}/`) && !!override?.title) ||
       ((pathname.startsWith("/series/") || pathname.startsWith("/work/")) &&
         !!override?.title) ||
+      // ひとコマ東京。公開中のロールのときだけ server.ts が題を渡す。
+      (isOneframePath(pathname) && !!override?.title) ||
       (isPhotoDetail && !!override?.title));
   const missingPublicPage = !isKnown || serviceUnavailable;
   // A per-page override (e.g. a specific series) wins over the static route title.
@@ -807,14 +810,19 @@ export function injectOgp(
     !realPageNoindex;
   // Analytics may cover real purchase/support steps that intentionally use
   // noindex. Admin, unavailable service routes, and genuine 404s stay excluded.
+  // ひとコマ東京の QR の先（/f/<番号札>）には GA を入れない。番号札は灯す権利で、シークレットを見る鍵でもある。
+  // 最初の page_view の場所は整えられても、GA が自分で送る出来事（離れるとき・フォーム）は生の住所を載せるため
+  // （2026-12-12 の見直し）。
+  const holderPage = pathname.startsWith("/f/");
   const analyticsEnabled =
-    !pathname.startsWith("/admin") && isKnown && !serviceUnavailable;
+    !pathname.startsWith("/admin") && !holderPage && isKnown && !serviceUnavailable;
   // A detail lookup can fail transiently while the browser's API retry later
   // succeeds. Bootstrap GA (without a hit) for syntactically valid detail URLs
   // so the client can recover that initial page view after the real record is
   // confirmed. Genuine 404s never dispatch the ready event and remain uncounted.
   const analyticsBootstrapEnabled =
     !pathname.startsWith("/admin") &&
+    !holderPage &&
     !serviceUnavailable &&
     (isKnown || isAnalyticsDynamicPath(pathname));
   // Canonical + og:url — per route, not always the homepage

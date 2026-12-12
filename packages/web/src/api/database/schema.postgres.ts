@@ -7,6 +7,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const photos = pgTable(
@@ -154,3 +155,31 @@ export const exhibitionNotes = pgTable("exhibition_notes", {
   message: text("message").notNull(),
   createdAt: text("created_at").notNull(),
 });
+
+// ひとコマ東京（2026-12-12、shared/oneframe.ts）。schema.ts と列をそろえる。
+export const oneframeRolls = pgTable("oneframe_rolls", {
+  roll: text("roll").primaryKey(),
+  seriesId: integer("series_id").notNull(),
+  isOpen: boolean("is_open").notNull().default(false),
+  // 売り場（BASE）の住所。ラインナップの「引く」の行き先。まだ無ければ null。
+  shopUrl: text("shop_url"),
+  // 1回の値段（円・税込・国内送料込み）。まだ無ければ null。
+  price: integer("price"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const oneframeFrames = pgTable(
+  "oneframe_frames",
+  {
+    serial: text("serial").primaryKey(),
+    roll: text("roll").notNull(),
+    frameNo: integer("frame_no").notNull(),
+    photoId: integer("photo_id").notNull(),
+    secret: boolean("secret").notNull().default(false),
+    state: text("state").notNull().default("home"),
+    place: text("place"),
+    outAt: text("out_at"),
+    litAt: text("lit_at"),
+  },
+  (t) => [uniqueIndex("oneframe_frames_roll_no_idx").on(t.roll, t.frameNo)],
+);

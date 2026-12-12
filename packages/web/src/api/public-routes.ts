@@ -1,6 +1,7 @@
 import { isDevelopOnlyPath } from "../shared/develop-structure";
 import { EXHIBITION_LIST_PATH, exhibitionSlugFromPath } from "../shared/exhibitions";
 import { isFilmPath } from "../shared/film";
+import { isOneframePath } from "../shared/oneframe";
 import { tokyoLangFromPath } from "../shared/tokyo-shoot";
 
 const SPA_STATIC_PATHS = new Set([
@@ -124,6 +125,7 @@ export function isKnownSpaPath(pathname: string): boolean {
     SPA_STATIC_PATHS.has(normalized) ||
     isTokyoShootPath(normalized) ||
     isFilmPath(normalized) ||
+    isOneframePath(normalized) ||
     isExhibitionPath(normalized) ||
     isSeriesDetailPath(normalized) ||
     isPhotoDetailPath(normalized)
@@ -143,6 +145,8 @@ export function htmlStatusForSpaPath(
     ownerSite?: boolean;
     /** FILM のページが在るサイトか（shared/film.ts の filmPageAvailable）。 */
     filmPage?: boolean;
+    /** ひとコマ東京のラインナップ・QR の先なら、そのロールが公開中か（shared/oneframe.ts）。 */
+    oneframeFound?: boolean;
   } = {},
 ): number {
   const normalized = normalizeSpaPathname(pathname);
@@ -150,6 +154,8 @@ export function htmlStatusForSpaPath(
   if (isTokyoShootPath(normalized)) return options.ownerSite ? 200 : 404;
   // FILM は江口秋の版にだけ在る（shared/film.ts）。
   if (isFilmPath(normalized)) return options.filmPage ? 200 : 404;
+  // ひとコマ東京は、公開中のロールのページだけが在る（組む前・公開する前は無いページ）。
+  if (isOneframePath(normalized)) return options.oneframeFound ? 200 : 404;
   // `/portrait`・`/life`・`/info` は新しい構成のサイトにだけ在る。今までの構成の
   // サイトでは、無いページを 200 で返さない。
   if (isDevelopOnlyPath(normalized)) return options.developStructure ? 200 : 404;

@@ -21,6 +21,9 @@ Error responses use `{ error: string }`.
 | GET | `/api/pricing` | Published pricing plans |
 | GET | `/api/note-posts` | note.com RSS posts (cached, when enabled) |
 | GET | `/api/images/*` | Image proxy with optional resize (`?w=`, `?q=`) |
+| GET | `/api/oneframe/rolls/:roll` | ひとコマ東京のラインナップ（公開中のロールだけ。閉じていれば 404）。`{ roll, total, shopUrl, price, frames[] }`。番号札は返さず、シークレットの写真は出たあとも `null` |
+| GET | `/api/oneframe/frames/:serial` | QR の先の1コマ（番号札は 8 字、大文字・小文字どちらでも）。出たシークレットの写真もここでは返す。番号札の外れ（404）が1つの IP から10分に20回を超えると、窓が切れるまで 429（`/f/` のページと場所を残す道も同じ数え方） |
+| POST | `/api/oneframe/frames/:serial/place` | 届いた場所を一度だけ残す。Body: `{ place }`（`JP-01`〜`JP-47` か国の記号）。1つの IP から10分に10回まで。箱の中・もう灯っていれば 409。名前・住所・IP は保存しない |
 
 ### Public photo shape
 
@@ -75,6 +78,15 @@ Unauthorized requests receive `401 { error: "Unauthorized" }`.
 | --- | --- | --- |
 | GET | `/api/admin/exhibition-visits` | 名刺の QR を読んだ数（日ごとの `people`・`opens`）と、届いたひとこと（新しい順に300件）と総数 |
 | POST | `/api/admin/settings` | Update settings. Body: `{ key: value, ... }`. Keys > 100 chars or values > 50KB are rejected (413) |
+
+### ひとコマ東京
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/api/admin/oneframe/rolls/:roll` | ロールの全コマ（番号札・シークレットの写真・写真がサイトで公開か・消された写真か）と、選べるシリーズ |
+| POST | `/api/admin/oneframe/rolls/:roll/setup` | シリーズの並びでロールを組む（3〜60コマ）。Body: `{ seriesId }`。出たコマがあれば 409。同じ写真が同じ番号のコマに残るときだけ番号札を使い回す。応答 `{ ok, frames, reprint, dropped }`（`reprint` は番号札が新しくなったコマの番号、`dropped` は外した写真の数） |
+| POST | `/api/admin/oneframe/rolls/:roll` | Body: `{ isOpen?, shopUrl?, price? }`（`shopUrl` は https だけ、`price` は 100〜100,000 円、空で消す） |
+| POST | `/api/admin/oneframe/frames/:serial` | Body: `{ state?: "home" \| "out", clearPlace? }`。箱に戻すと場所と日時も消える |
 
 ### Photos
 

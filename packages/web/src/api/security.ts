@@ -132,6 +132,52 @@ export function clampImageQuality(raw: string | undefined): number {
 }
 
 /**
+ * 外れた回（在るかを確かめて無かった回）だけを、IP ごとに数える（2026-12-12、ひとコマ東京の番号札）。
+ * 超えた IP は、窓が切れるまで止める。在るものを開き直す人は数えないので止めない。
+ * 覚える数が上限に達して捨てられないときは、数えない（止めない側に倒す。見るだけの道なので）。
+ */
+export function createMissLimiter({
+  windowMs,
+  max,
+  maxKeys = 2000,
+  now = Date.now,
+}: {
+  windowMs: number;
+  max: number;
+  maxKeys?: number;
+  now?: () => number;
+}): { blocked: (key: string) => boolean; miss: (key: string) => void } {
+  const seen = new Map<string, { first: number; count: number }>();
+  const live = (key: string, at: number) => {
+    const entry = seen.get(key);
+    if (entry && at - entry.first >= windowMs) {
+      seen.delete(key);
+      return undefined;
+    }
+    return entry;
+  };
+  return {
+    blocked: (key) => {
+      const entry = live(key, now());
+      return !!entry && entry.count >= max;
+    },
+    miss: (key) => {
+      const at = now();
+      const entry = live(key, at);
+      if (entry) {
+        entry.count += 1;
+        return;
+      }
+      if (seen.size >= maxKeys) {
+        for (const [k, v] of seen) if (at - v.first >= windowMs) seen.delete(k);
+        if (seen.size >= maxKeys) return;
+      }
+      seen.set(key, { first: at, count: 1 });
+    },
+  };
+}
+
+/**
  * 公開の書き込みの回数を、IP ごとに区切る。覚える数が増えすぎたら、窓の切れたものから捨てる。
  * サーバーの再起動で忘れるが、機械の連投を止めるにはこれで足りる。
  */

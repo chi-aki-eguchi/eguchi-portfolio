@@ -18,6 +18,7 @@ import { siteDesignFrom } from "./lib/book";
 import { EXHIBITION_NAV_LABEL, exhibitionDisplayTitle, publicExhibitions } from "../shared/exhibitions";
 import { isServiceOwnerSite } from "../shared/service-visibility";
 import { FILM_PATH, FILM_TITLE } from "../shared/film";
+import { isRollId, normalizeSerial } from "../shared/oneframe";
 import { usesAkiEdition } from "./components/develop/aki-edition";
 import { VolumeGate } from "./components/volume/VolumeGate";
 import type { TokyoLang } from "../shared/tokyo-shoot";
@@ -37,6 +38,7 @@ const WorksPage = lazy(() => import("./pages/works"));
 const ExhibitionListPage = lazy(() => import("./pages/exhibition-list"));
 const TokyoPage = lazy(() => import("./pages/tokyo"));
 const FilmPage = lazy(() => import("./pages/film"));
+const OneframePage = lazy(() => import("./pages/oneframe"));
 const ServicePage = lazy(() => import("./pages/service"));
 const PortfolioGuidePage = lazy(() => import("./pages/portfolio-guide"));
 const ServiceConsultPage = lazy(() => import("./pages/service-consult"));
@@ -231,6 +233,29 @@ function FilmRoute() {
   );
 }
 
+/**
+ * ひとコマ東京（2026-12-12、shared/oneframe.ts）。ラインナップ `/roll/01` と QR の先 `/f/<番号札>`。
+ * サイトのメニュー・帯・フッター（Layout）は付けない。公開中のロールでなければ「見つかりませんでした」
+ * （管理画面にログインしている持ち主には、組む・公開する画面が出る）。題はページの中で、在るときだけ付ける。
+ */
+function OneframeRoute({ roll, serial }: { roll?: string; serial?: string }) {
+  return (
+    <PageTransition>
+      <Suspense fallback={<PageFallback />}>
+        <OneframePage
+          roll={roll}
+          serial={serial}
+          notFound={
+            <Layout>
+              <NotFoundPage />
+            </Layout>
+          }
+        />
+      </Suspense>
+    </PageTransition>
+  );
+}
+
 function App() {
   return (
     <Provider>
@@ -379,6 +404,15 @@ function App() {
           </Route>
           <Route path="/tokyo">
             <TokyoRoute language="zh-Hant" />
+          </Route>
+          <Route path="/roll/:roll">
+            {(params) => (isRollId(params.roll) ? <OneframeRoute roll={params.roll} /> : <Layout><NotFoundPage /></Layout>)}
+          </Route>
+          <Route path="/f/:serial">
+            {(params) => {
+              const serial = normalizeSerial(params.serial);
+              return serial ? <OneframeRoute serial={serial} /> : <Layout><NotFoundPage /></Layout>;
+            }}
           </Route>
           <Route path="/film">
             <Layout>

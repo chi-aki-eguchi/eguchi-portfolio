@@ -15,6 +15,7 @@ import {
   isAllowedUploadImageFile,
   sanitizeUploadBaseName,
   parseStrictBoolean,
+  createMissLimiter,
   createWindowLimiter,
 } from "./security";
 import { IMAGE_UPLOAD_REQUEST_MAX_BYTES } from "../shared/upload-limits";
@@ -364,5 +365,32 @@ describe("createWindowLimiter", () => {
     expect(allow("c")).toBe(false);
     at = 1000;
     expect(allow("c")).toBe(true);
+  });
+});
+
+describe("createMissLimiter", () => {
+  test("外れた回だけを数え、上限に達した IP を窓が切れるまで止める", () => {
+    let at = 0;
+    const misses = createMissLimiter({ windowMs: 1000, max: 2, now: () => at });
+    expect(misses.blocked("a")).toBe(false);
+    misses.miss("a");
+    expect(misses.blocked("a")).toBe(false);
+    misses.miss("a");
+    expect(misses.blocked("a")).toBe(true);
+    expect(misses.blocked("b")).toBe(false);
+    at = 1000;
+    expect(misses.blocked("a")).toBe(false);
+  });
+
+  test("覚える数が上限に達して捨てられないときは、数えない（止めない）", () => {
+    let at = 0;
+    const misses = createMissLimiter({ windowMs: 1000, max: 1, maxKeys: 1, now: () => at });
+    misses.miss("a");
+    misses.miss("b");
+    expect(misses.blocked("a")).toBe(true);
+    expect(misses.blocked("b")).toBe(false);
+    at = 1000;
+    misses.miss("b");
+    expect(misses.blocked("b")).toBe(true);
   });
 });

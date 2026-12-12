@@ -68,6 +68,9 @@ import {
 } from "./shared/service-visibility";
 import { TOKYO_PATHS, tokyoLangFromPath, tokyoPhotoIds } from "./shared/tokyo-shoot";
 import { filmPageAvailable } from "./shared/film";
+import { ONEFRAME_TITLE, rollFromPath, serialFromPath } from "./shared/oneframe";
+import { isFrameOpen, isRollOpen, oneframeMisses } from "./api/oneframe";
+import { clientIpFrom } from "./api/security";
 import { PORTFOLIO_DISCOVERY_GUIDE } from "./shared/portfolio-guide";
 import {
   EXHIBITION_CARD_COOKIE,
@@ -1285,6 +1288,30 @@ async function serveNonApi(request: Request, url: URL): Promise<Response> {
       if (cover?.image)
         override = { image: cover.image, imageRotationDeg: cover.imageRotationDeg };
     }
+    // ひとコマ東京（shared/oneframe.ts）。公開中のロールのページだけが在る。試しのあいだ検索には出さない。
+    // 共有の写真はサイトの物のまま（シークレットや、まだ箱の中のコマを共有の絵に出さない）。
+    let oneframeFound = false;
+    const oneframeRoll = rollFromPath(routePathname);
+    const oneframeSerial = serialFromPath(routePathname);
+    if (oneframeRoll || oneframeSerial) {
+      // 番号札の外れを確かめ続ける IP には、在る番号札でも「見つかりませんでした」（API と同じ数え方）。
+      const ip = clientIpFrom(request.headers.get("x-forwarded-for") ?? undefined, request.headers.get("x-real-ip") ?? undefined);
+      const blocked = !!oneframeSerial && oneframeMisses.blocked(ip);
+      try {
+        if (!blocked) oneframeFound = oneframeRoll ? await isRollOpen(oneframeRoll) : await isFrameOpen(oneframeSerial!);
+        if (oneframeSerial && !blocked && !oneframeFound) oneframeMisses.miss(ip);
+      } catch (e) {
+        console.warn("[oneframe] ページの有無を確かめられませんでした:", e);
+      }
+      if (oneframeFound)
+        override = {
+          title: oneframeRoll ? `${ONEFRAME_TITLE} Roll ${oneframeRoll}` : ONEFRAME_TITLE,
+          desc: oneframeRoll
+            ? "フィルム1本のコマを、1回ずつ引いて届ける試み。どのコマも、お売りするプリントは1枚だけ。"
+            : "このコマをお売りするのは、この一枚だけです。",
+          indexable: false,
+        };
+    }
     // 共有したときの説明にも展示の名前を出す。会期が過ぎても読める、記録の形の文。
     if (!override && exhibitionOn) {
       const show = exhibitionPage
@@ -1363,6 +1390,7 @@ async function serveNonApi(request: Request, url: URL): Promise<Response> {
           exhibitionFound,
           ownerSite: isServiceOwnerSite(siteUrlFrom(settings, publicOrigin), ""),
           filmPage: filmPageAvailable({ ...settings, siteUrl: siteUrlFrom(settings, publicOrigin) }, ""),
+          oneframeFound,
         });
     // 実在するページにだけ本文を入れる。404 の <noscript> に本文と
     // リンクを並べると、無いページを「中身のあるページ」として配ることになる。

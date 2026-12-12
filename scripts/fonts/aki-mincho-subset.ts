@@ -29,7 +29,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import zlib from "node:zlib";
 import ts from "typescript";
-import { chromium, webkit } from "playwright";
+import { chromium, webkit, type Page } from "playwright";
 import { subsetFont } from "../../packages/web/src/web/lib/portfolio-pdf/font-subset";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -228,8 +228,8 @@ const SOURCE_GLOBS = [
   "packages/web/src/web/components/develop/**/*.{ts,tsx}",
   "packages/web/src/web/components/photo-site/**/*.{ts,tsx}",
   "packages/web/src/web/components/Lightbox.tsx",
-  "packages/web/src/web/pages/{top,gallery,profile,contact,develop-info,develop-list,exhibition-list,film,works,series,series-detail,photo-detail,tokyo,volume}.tsx",
-  "packages/web/src/shared/{volume,volume-copy,volume-path,photo-alt,photography-inquiry,exhibition,exhibitions,develop-structure,contact-defaults,contact-failover,contact-reference,contact-settings,film,photo-dates,photo-page-text,profile-photo,tokyo-shoot,site-title,public-english}.ts",
+  "packages/web/src/web/pages/{top,gallery,profile,contact,develop-info,develop-list,exhibition-list,film,works,series,series-detail,photo-detail,tokyo,volume,oneframe}.tsx",
+  "packages/web/src/shared/{volume,volume-copy,volume-path,photo-alt,photography-inquiry,exhibition,exhibitions,develop-structure,contact-defaults,contact-failover,contact-reference,contact-settings,film,photo-dates,photo-page-text,profile-photo,tokyo-shoot,site-title,public-english,oneframe}.ts",
 ];
 function sourceText(): { text: string[]; files: number } {
   const text: string[] = [];
@@ -307,10 +307,30 @@ function baseline(into: Set<number>) {
 async function verify(font: Uint8Array, chars: string[]): Promise<Record<string, string[]>> {
   const result: Record<string, string[]> = {};
   for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]] as const) {
-    const browser = await engine.launch();
-    const page = await browser.newPage();
-    await page.setContent("<!doctype html><title>probe</title>");
-    result[name] = await page.evaluate(
+    // 描き比べ（ふだんは数秒）も、WebKit では返らなくなることがある（2026-12-12、2回続けて 120 秒）。
+    // 開くところから上限付きでやり直す。
+    result[name] = await openWithRetry(`${name} の描き比べ`, async () => {
+      const browser = await engine.launch({ timeout: 15_000 });
+      try {
+        const page = await withTimeout(`${name} のページを開く`, 15_000, browser.newPage());
+        await page.setContent("<!doctype html><title>probe</title>", { timeout: 15_000 });
+        return await drawCompare(name, page, font, chars);
+      } finally {
+        // WebKit は閉じるところで返らないことがある。待たずに次へ進み、最後に main の後で抜ける。
+        await withTimeout(`${name} を閉じる`, 10_000, browser.close()).catch(() => {});
+      }
+    }, 4);
+  }
+  return result;
+}
+
+async function drawCompare(
+  name: string,
+  page: Page,
+  font: Uint8Array,
+  chars: string[],
+): Promise<string[]> {
+  return withTimeout(`${name} の描き比べ`, 60_000, page.evaluate(
       async ({ bytes, list }) => {
         const face = new FontFace("SubsetProbe", new Uint8Array(bytes).buffer);
         await face.load();
@@ -328,10 +348,31 @@ async function verify(font: Uint8Array, chars: string[]): Promise<Record<string,
         return list.filter((ch) => draw(ch, "\"Hiragino Sans\", sans-serif") !== draw(ch, "\"Hiragino Mincho ProN\", serif"));
       },
       { bytes: [...font], list: chars },
-    );
-    await browser.close();
+  ));
+}
+
+/**
+ * 字体を作る処理（harfbuzz の wasm）を同じプロセスで走らせたあと、Playwright の WebKit が起動直後や
+ * ページを開く所でプロセスごと終わることがある（2026-12-12、Mac mini。単独なら毎回開ける）。
+ * newPage には待ちの上限が無く、そのまま止まって見えたので、短い上限で開き直す。
+ */
+async function openWithRetry<T>(name: string, open: () => Promise<T>, tries = 6): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await open();
+    } catch (error) {
+      if (i >= tries) throw error;
+      console.log(`${name}: うまくいかなかったのでやり直します（${i}/${tries}）：${error instanceof Error ? error.message.split("\n")[0] : error}`);
+    }
   }
-  return result;
+}
+
+function withTimeout<T>(label: string, ms: number, task: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label}が ${ms / 1000} 秒で終わりませんでした`)), ms);
+  });
+  return Promise.race([task, limit]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -427,4 +468,8 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  await main();
+  // 閉じきれなかったブラウザが残っていても、ここで終える。
+  process.exit(0);
+}

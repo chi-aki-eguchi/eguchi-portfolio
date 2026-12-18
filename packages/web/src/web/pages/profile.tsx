@@ -421,21 +421,7 @@ export default function ProfilePage({
                 rel="noopener noreferrer"
                 className="profile-journal__entry group block"
               >
-                {/* Thumbnail — 3:2 photographic ratio */}
-                <div className="profile-journal__image aspect-[3/2] overflow-hidden bg-[rgba(var(--foreground-rgb),0.04)] mb-4">
-                  {post.thumbnail ? (
-                    <img
-                      src={post.thumbnail}
-                      alt={post.title || ""}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => {
-                        e.currentTarget.style.visibility = "hidden";
-                      }}
-                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                    />
-                  ) : null}
-                </div>
+                <JournalThumb src={post.thumbnail} alt={post.title || ""} />
                 {/* Date */}
                 {post.date && (
                   <p className="profile-journal__date font-en text-[length:var(--text-note)] tracking-[0.10em] text-[color:var(--text-quiet)] mb-2">
@@ -523,6 +509,29 @@ export default function ProfilePage({
 }
 
 // note's pubDate is RFC-822; show a short ja-style date, falling back to raw text.
+/**
+ * note の記事の絵（3:2）。絵が無い記事と、絵を読めなかった記事では中身を空にする。
+ * 空の箱は styles.css の `.profile-journal__image:empty` で消す —— 灰色の箱だけが
+ * 残ると、読み込みに失敗したように見える（2026-12-19、本番の About で 239px の空箱）。
+ */
+function JournalThumb({ src, alt }: { src?: string | null; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="profile-journal__image aspect-[3/2] overflow-hidden bg-[rgba(var(--foreground-rgb),0.04)] mb-4">
+      {src && !failed ? (
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function formatNoteDate(raw: string): string {
   const d = new Date(raw);
   if (isNaN(d.getTime())) return raw;

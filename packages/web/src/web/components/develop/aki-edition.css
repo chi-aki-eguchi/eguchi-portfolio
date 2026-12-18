@@ -521,9 +521,6 @@ dialog[data-aki-viewer] .lb-roll[data-dir]::before {
 .aki-edition .dv-info > section {
   margin-inline: 0 auto;
 }
-.aki-edition .dv-info .profile-journal__image:empty {
-  display: none;
-}
 /* 料金：列が左から始まるので、小さな見出しと札も同じ線から（真ん中寄せのままだと、左の列の中で浮く）。 */
 .aki-edition .dv-info [data-contact-pricing] > h2 {
   text-align: left;

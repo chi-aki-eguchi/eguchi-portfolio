@@ -3628,6 +3628,13 @@ body {
    案内文に重なっていたので、幅では分けない。
    左メニューのときだけ、メニューの下（左下）に置く（下の .nav-pos-left）。
    TOP の体験パネルは右下を使うので、出ているあいだは左へ。 */
+/* ─── About の Journal：絵の無い記事 ───────────────────────
+   note の記事に見出しの絵が無い（または読めなかった）とき、3:2 の灰色の箱だけを
+   残さない。どの見た目の版でも効くように、殻のクラスを付けずにここへ置く。 */
+.profile-journal__image:empty {
+  display: none;
+}
+
 .back-to-top {
   --back-to-top-right: calc(1.5rem + var(--sai-right));
 }

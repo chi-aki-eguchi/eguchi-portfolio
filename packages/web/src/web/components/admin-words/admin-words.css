@@ -31,7 +31,11 @@
 
 .aw-card { margin-top: 16px; display: grid; gap: 16px; }
 .aw-photo { margin: 0 -16px; background: color-mix(in srgb, var(--admin-ink) 5%, var(--admin-paper)); }
-.aw-photo img { display: block; width: auto; max-width: 100%; max-height: 46svh; margin: 0 auto; object-fit: contain; }
+/* 写真の高さの上限：開いた直後に「題」の欄が下の帯（この画面の帯＋入口の帯で約146px）の裏へ入らないようにする。
+   頭 180px ＋ 写真 ＋ 題の欄まで 114px が、画面の高さ − 146px に収まる高さ ＝ 100svh − 440px（余裕 8px で 448px）。
+   2026-12-19 の実測（隔離環境）: 390×664 では横長（260px）も縦長（305px）も欄が帯の裏、390×750 でも縦長は裏だった。
+   とても低い画面でも写真は 150px を保つ（そのときは今までどおり送って書く）。 */
+.aw-photo img { display: block; width: auto; max-width: 100%; max-height: min(46svh, max(150px, calc(100svh - 448px))); margin: 0 auto; object-fit: contain; }
 .aw-photo figcaption { padding: 8px 16px 0; font-size: 11.5px; letter-spacing: 0.1em; color: var(--admin-muted); background: var(--admin-paper); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aw-fields { display: grid; gap: 18px; align-content: start; }
 .aw-field { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }

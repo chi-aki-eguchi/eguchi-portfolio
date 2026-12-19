@@ -473,6 +473,14 @@ describe("injectOgp About photo preload", () => {
     }
   });
 
+  test("Info で実際に表示するプロフィール写真だけを先に読む", async () => {
+    const { injectOgp } = await import("./ogp");
+    const info = { ...base, siteDesign: "develop" };
+    expect(preloads(injectOgp(page, info, "/info"))).toEqual(preloads(injectOgp(page, info, "/about")));
+    expect(preloads(injectOgp(page, { ...info, profileLayout: "quiet" }, "/info"))).toHaveLength(0);
+    expect(preloads(injectOgp(page, { ...info, siteDesign: "classic" }, "/info"))).toHaveLength(0);
+  });
+
   test("並べ方が未設定なら「写真左・文右」の sizes を使う（画面の既定と同じ）", async () => {
     const { injectOgp } = await import("./ogp");
     const { profilePhotoSizes } = await import("../shared/profile-photo");
@@ -507,6 +515,28 @@ describe("injectOgp hero preload", () => {
     <meta name="twitter:title" content="x" />
     <meta name="twitter:description" content="x" />
     </head><body></body></html>`;
+
+  test("本人用トップの先頭と同じ形式・幅で1枚だけ読み、ほかの表紙には混ぜない", async () => {
+    const { AKI_LEAD_SIZES } = await import("../shared/aki-edition");
+    const { srcSetFor } = await import("../shared/image-presets");
+    const owner = { siteUrl: "https://akieguchi.com", siteDesign: "develop", developTopStyle: "spread" };
+    const lead = "/api/images/exhibition/2026-stilllife/smoke.jpg";
+    const tags = (settings: Record<string, string>, path = "/") =>
+      injectOgp(page, settings, path, "/api/images/other.jpg").match(/<link rel="preload" as="image"[^>]*>/g) ?? [];
+    const top = tags(owner);
+    expect(top).toHaveLength(1);
+    expect(top[0]).toContain('type="image/avif"');
+    expect(top[0]).toContain(`imagesrcset="${escapeHtml(srcSetFor(lead, "hero", "avif"))}"`);
+    expect(top[0]).toContain(`imagesizes="${AKI_LEAD_SIZES}"`);
+    expect(top[0]).not.toContain("other.jpg");
+    expect(tags(owner, "/gallery")).toEqual([]);
+    for (const change of [
+      { siteUrl: "https://someone.example" }, { developTopStyle: "doors" },
+      { siteDesign: "classic" }, { exhibitionOnTop: "on" },
+    ]) {
+      expect(tags({ ...owner, ...change })[0]).toContain("other.jpg");
+    }
+  });
 
   test("uses the same generated candidates and layout hint as the rendered hero", () => {
     const srcSet = [

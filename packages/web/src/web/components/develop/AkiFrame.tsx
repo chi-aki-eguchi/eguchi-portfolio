@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { prefetchHandlers } from "../../lib/prefetch-route";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
   EXHIBITION_STILLLIFE_SLUG,
@@ -26,6 +27,9 @@ const pages = [
 
 export function AkiFrame({ children, settings }: { children: ReactNode; settings: AkiSettings }) {
   const [path] = useLocation();
+  const queryClient = useQueryClient();
+  const warmOn = (href: string) =>
+    prefetchHandlers(queryClient, href, { akiEdition: true, noteEnabled: settings.noteEnabled === "on" });
   const series = useQuery({
     queryKey: ["series"],
     queryFn: async () => jsonOrThrow(await api.series.$get()),
@@ -105,6 +109,7 @@ export function AkiFrame({ children, settings }: { children: ReactNode; settings
         <li key={row.href}>
           <Link
             to={row.href}
+            {...warmOn(row.href)}
             aria-current={current ? "page" : undefined}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -145,6 +150,7 @@ export function AkiFrame({ children, settings }: { children: ReactNode; settings
             <Link
               to="/"
               className="aki-name"
+              {...warmOn("/")}
               onClick={() => rememberAkiGallerySpot()}
               aria-label={`${settings.siteName} 作品へ`}
             >

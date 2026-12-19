@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./styles.css";
 import App from "./app.tsx";
 import { api, jsonOrThrow, prefetchSettings } from "./lib/api";
+import { usesAkiEdition, type AkiSettings } from "./components/develop/aki-edition";
 import { seedBootSettings } from "./lib/boot-settings";
 import { ADMIN_DEMO_PREVIEW_PARAM } from "./lib/admin-demo-data";
 import { installAdminDemoFetch } from "./lib/admin-demo-fetch";
@@ -43,20 +44,25 @@ if (demoPreviewSeed || !seedBootSettings(queryClient)) void prefetchSettings(que
 // 「取得に失敗した」経路が用意されているので、先読みが投げれば正しく
 // そちらへ落ちる。
 const initialPath = window.location.pathname;
+// 本人用の画面では従来の表紙と分類は使わない。HTML に設定が無い場合は
+// 設定の取得を待たず、従来どおりに読み始める。
+const akiEdition = usesAkiEdition(queryClient.getQueryData<AkiSettings>(["settings"]), initialPath, window.location.hostname);
 if (initialPath === "/gallery") {
-	// Warm categories only for gallery. Other routes don't need this endpoint.
-	queryClient.prefetchQuery({
-		queryKey: ["categories"],
-		queryFn: async () => jsonOrThrow(await api.categories.$get()),
-		staleTime: 5 * 60_000,
-	});
+	if (!akiEdition) {
+		// Warm categories only for gallery. Other routes don't need this endpoint.
+		queryClient.prefetchQuery({
+			queryKey: ["categories"],
+			queryFn: async () => jsonOrThrow(await api.categories.$get()),
+			staleTime: 5 * 60_000,
+		});
+	}
 	// HTML の先頭で始めた一覧の取り寄せ（shared/early-photos.ts）があれば、それを受け取る。
 	queryClient.prefetchQuery({
 		queryKey: ["photos"],
 		queryFn: loadPhotos,
 	});
 }
-if (initialPath === "/") {
+if (initialPath === "/" && !akiEdition) {
 	// Warm hero-photos alongside the home chunk so the top page hero renders with
 	// the correct photos on first paint without making every route download it.
 	queryClient.prefetchQuery({

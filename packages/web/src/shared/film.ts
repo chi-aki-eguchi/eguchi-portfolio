@@ -6,9 +6,8 @@
  * 検索には出していない。出すと決まったら `FILM_LISTED` を true にし、目次（AkiFrame）と
  * サイトマップ（server.ts）へ足す。
  */
-import { developTopStyle, isDevelopDesignValue } from "./develop-structure";
+import { isAkiEditionSite } from "./aki-edition";
 import { imageUrlWithParams, orientedDimensions } from "./image-url";
-import { isServiceOwnerSite } from "./service-visibility";
 
 export const FILM_PATH = "/film";
 /** `<title>` の先頭と、ページの見出し。 */
@@ -32,12 +31,7 @@ export function filmPageAvailable(
     | undefined,
   host?: string,
 ): boolean {
-  return (
-    !!settings &&
-    isDevelopDesignValue(settings.siteDesign) &&
-    developTopStyle(settings.developTopStyle) === "spread" &&
-    isServiceOwnerSite(settings.siteUrl ?? undefined, host)
-  );
+  return isAkiEditionSite(settings, host);
 }
 
 export type FilmSourcePhoto = {

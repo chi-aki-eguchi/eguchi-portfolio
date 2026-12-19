@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useSearch } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { prefetchHandlers } from "../../lib/prefetch-route";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { photoAltText } from "../../../shared/photo-alt";
 import { contactHrefForWork } from "../../../shared/contact-reference";
 import { galleryShelfOf } from "../../../shared/gallery-shelf";
@@ -219,11 +220,13 @@ export function AkiGallery() {
 }
 
 export function AkiOnward({ path }: { path: string }) {
+  const queryClient = useQueryClient();
   const edition = useAkiEdition();
   const index = edition?.entries.findIndex((row) => row.href === path) ?? -1;
   const next = index < 0 ? undefined : edition?.entries[index + 1];
+  const href = next?.href ?? "/";
   return (
-    <Link to={next?.href ?? "/"} className="aki-onward">
+    <Link to={href} className="aki-onward" {...prefetchHandlers(queryClient, href, { akiEdition: true })}>
       {next?.title ?? "作品一覧"}
       <span aria-hidden="true">→</span>
     </Link>
@@ -244,6 +247,8 @@ export function AkiProject({
   photos: GalleryPhoto[];
 }) {
   const [path] = useLocation();
+  const queryClient = useQueryClient();
+  const contact = series.kind === "work" ? contactHrefForWork(series.slug, "info") : null;
   return (
     <article className="aki-project">
       <header>
@@ -258,7 +263,11 @@ export function AkiProject({
       )}
       <nav className="aki-end" aria-label="作品の続き">
         <AkiOnward path={path} />
-        {series.kind === "work" && <Link to={contactHrefForWork(series.slug, "info")}>撮影を相談</Link>}
+        {contact && (
+          <Link to={contact} {...prefetchHandlers(queryClient, contact)}>
+            撮影を相談
+          </Link>
+        )}
       </nav>
     </article>
   );

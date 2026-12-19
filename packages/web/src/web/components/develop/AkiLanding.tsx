@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { prefetchHandlers } from "../../lib/prefetch-route";
 import { Link } from "wouter";
 import { Picture } from "../Picture";
 import { orientedDimensions } from "../../lib/picture";
+import { AKI_LEAD_SIZES } from "../../../shared/aki-edition";
 import { photoAltText } from "../../../shared/photo-alt";
 import type { DevelopPhoto } from "./DevelopHome";
 import "./aki-landing.css";
@@ -78,6 +81,7 @@ function Work({
   instant: boolean;
   photographerName: string;
 }) {
+  const queryClient = useQueryClient();
   const linkRef = useRef<HTMLAnchorElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [inView, setInView] = useState(false);
@@ -136,6 +140,7 @@ function Work({
       <Link
         ref={linkRef}
         href={entry.href}
+        {...prefetchHandlers(queryClient, entry.href)}
         onClick={(event) => {
           if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           const topRatio = event.currentTarget.getBoundingClientRect().top / window.innerHeight;
@@ -160,7 +165,7 @@ function Work({
             rotationDeg={photo.rotationDeg}
             alt={photoAltText(photo, { photographerName, seriesName: entry.title })}
             preset="hero"
-            sizes={first ? "(min-width: 900px) min(66rem, 80vw), calc(100vw - 40px)" : "(min-width: 900px) 36vw, 75vw"}
+            sizes={first ? AKI_LEAD_SIZES : "(min-width: 900px) 36vw, 75vw"}
             fallbackW={1600}
             fallbackQ={84}
             loading={first ? "eager" : "lazy"}

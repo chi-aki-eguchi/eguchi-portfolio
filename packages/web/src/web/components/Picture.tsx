@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { srcSetFor, srcFor, type ImagePreset } from "../lib/picture";
 import { heroGeneratedSrcSet } from "../../shared/hero-responsive";
 
@@ -35,9 +36,16 @@ export function Picture({
     height,
     rotationDeg,
   });
+  const hasSources = !mediumUrl && !generatedSrcSet;
+  // WebKit は picture に入る前の img でも、先に JPEG を取りに行く。
+  // DOM に組み込むまでだけ待たせ、候補が揃った時点で指定の読み方に戻す。
+  const onPicture = useCallback((picture: HTMLPictureElement | null) => {
+    const image = picture?.querySelector("img");
+    if (image && hasSources) image.loading = loading ?? "eager";
+  }, [hasSources, loading]);
   return (
-    <picture>
-      {!mediumUrl && !generatedSrcSet && (
+    <picture ref={onPicture}>
+      {hasSources && (
         <>
           <source
             type="image/avif"
@@ -67,7 +75,7 @@ export function Picture({
         alt={alt}
         className={className}
         style={style}
-        loading={loading}
+        loading={hasSources ? "lazy" : loading}
         fetchPriority={fetchPriority}
         onLoad={onLoad}
         onError={onError}

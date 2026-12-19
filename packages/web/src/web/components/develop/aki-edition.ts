@@ -1,6 +1,5 @@
 import { createContext, useContext } from "react";
-import { developTopStyle } from "../../../shared/develop-structure";
-import { isServiceOwnerSite } from "../../../shared/service-visibility";
+import { isAkiEditionSite } from "../../../shared/aki-edition";
 import { siteDesignFrom } from "../../lib/book";
 import type { DevelopPhoto } from "./DevelopHome";
 
@@ -9,9 +8,11 @@ export type AkiSettings = Record<string, string | undefined>;
 export function usesAkiEdition(settings: AkiSettings | undefined, path: string, host?: string) {
   return (
     !!settings &&
-    siteDesignFrom(settings.siteDesign) === "develop" &&
-    developTopStyle(settings.developTopStyle) === "spread" &&
-    isServiceOwnerSite(settings.siteUrl, host) &&
+    isAkiEditionSite({
+      siteDesign: siteDesignFrom(settings.siteDesign),
+      developTopStyle: settings.developTopStyle,
+      siteUrl: settings.siteUrl,
+    }, host) &&
     /^\/(?:|(?:works|gallery|portrait|life|info|film)|(?:photo|series|work|exhibition)(?:\/[^/]+)?)\/?$/.test(path)
   );
 }

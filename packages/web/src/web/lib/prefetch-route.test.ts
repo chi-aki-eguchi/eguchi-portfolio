@@ -22,9 +22,9 @@ function fakeClient() {
   };
 }
 
-const keysFor = (path: string) => {
+const keysFor = (path: string, options?: Parameters<typeof prefetchRoute>[2]) => {
   const { asked, client } = fakeClient();
-  prefetchRoute(client, path);
+  prefetchRoute(client, path, options);
   return asked.map((a) => JSON.stringify(a.key));
 };
 
@@ -64,6 +64,20 @@ describe("移動先の先読み", () => {
     const k = keysFor("/work/kyoto");
     expect(k).toContain('["works"]');
     expect(k).toContain('["series","kyoto"]');
+  });
+
+  test("本人用の画面は旧表紙と分類を読まず、撮影依頼は料金と有効な記事だけ", () => {
+    const owner = { akiEdition: true };
+    expect(keysFor("/", owner)).not.toContain('["hero-photos"]');
+    expect(keysFor("/gallery?shelf=singles", owner)).toEqual(['["photos"]', '["series"]', '["works"]']);
+    expect(keysFor("/portrait", owner)).toEqual(['["photos"]']);
+    expect(keysFor("/info?work=test#request", owner)).toEqual(['["pricing"]']);
+    expect(keysFor("/info#request", { ...owner, noteEnabled: true })).toEqual(['["pricing"]', '["note-posts"]']);
+    expect(keysFor("/series/a#photo-2", owner)).toContain('["series","a"]');
+    expect(keysFor("/work/%E6%B8%AF-2026", owner)).toContain('["series","港-2026"]');
+    expect(keysFor("/series/%E6", owner)).toEqual([]);
+    expect(keysFor("/work/a/b", owner)).toEqual([]);
+    expect(keysFor("https://example.org/gallery", owner)).toEqual([]);
   });
 
   test("知らない経路では何もしない（無駄な通信を出さない）", () => {

@@ -9,6 +9,7 @@
  * 先読みが効かなくなるだけで画面は普通に動くので、テストで縛る。
  */
 import { describe, expect, test } from "bun:test";
+import { canonicalPortfolioKitPath } from "./public-routes";
 import { readFileSync } from "node:fs";
 import {
   ROUTE_MODULES,
@@ -62,6 +63,13 @@ describe("routeModuleFor", () => {
   test("末尾のスラッシュは無視する", () => {
     expect(routeModuleFor("/gallery/")).toBe("src/web/pages/gallery.tsx");
     expect(routeModuleFor("/")).toBe("src/web/pages/top.tsx");
+  });
+
+  test("相談と日英の開始案内はそれぞれの画面を読む", () => {
+    expect(routeModuleFor("/portfolio-kit/consult")).toBe("src/web/pages/service-consult.tsx");
+    for (const path of ["/start", "/start/en", "/portfolio-kit/start", "/portfolio-kit/start/en"]) {
+      expect(routeModuleFor(canonicalPortfolioKitPath(path))).toBe("src/web/pages/service-start.tsx");
+    }
   });
 
   test("知らない経路は null。**先読みを出さないだけで、ページは動く**", () => {
@@ -132,19 +140,10 @@ describe("app.tsx との対応", () => {
   });
 
   test("**公開ページの経路を app.tsx へ足したら、この表にも足す。**", () => {
-    // app.tsx の <Route path="..."> のうち、公開側（/admin と /en 以外の
-    // 別名を除く）が表に載っているか。載っていないと先読みだけが静かに
-    // 効かなくなり、画面は普通に動くので気づけない。
+    // サーバーが別名を正規化してから読む。相談と開始案内も除外しない。
     const paths = [...app.matchAll(/<Route path="([^"]+)">/g)].map((m) => m[1]!);
-    const publicPaths = paths.filter(
-      (p) =>
-        !p.startsWith("/admin") &&
-        // 販売導線は canonicalPortfolioKitPath で正規化してから引く
-        !p.startsWith("/service") &&
-        !p.startsWith("/start") &&
-        !p.startsWith("/portfolio-kit"),
-    );
-    const missing = publicPaths.filter((p) => routeModuleFor(p) === null);
+    const publicPaths = paths.filter((path) => !path.startsWith("/admin"));
+    const missing = publicPaths.filter((path) => routeModuleFor(canonicalPortfolioKitPath(path)) === null);
     expect(missing).toEqual([]);
   });
 });

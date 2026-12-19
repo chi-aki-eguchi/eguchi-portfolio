@@ -7,7 +7,7 @@ import "./photo-site/photo-site.css";
 import { Link, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, jsonOrThrow } from "../lib/api";
-import { prefetchRoute } from "../lib/prefetch-route";
+import { prefetchHandlers } from "../lib/prefetch-route";
 import { galleryHasPhotos } from "../lib/work-entries";
 import { shelfNeedsCount, shouldShowShelf } from "../lib/shelf-nav";
 import { CLIENT_SITE_FALLBACKS } from "../lib/site-fallbacks";
@@ -186,18 +186,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   // 触れた時点なら、押すころには届いていることが多い。届かなくても、
   // これまでどおり各ページが自分で取りに行くだけで、何も壊れない。
   const queryClient = useQueryClient();
-  const warmOn = (href: string) => ({
-    onMouseEnter: () => prefetchRoute(queryClient, href),
-    onFocus: () => prefetchRoute(queryClient, href),
-    // 触る端末にはホバーが無い。指が触れた時点（押し込む前）から始める。
-    onTouchStart: () => prefetchRoute(queryClient, href),
-  });
+  const warmOn = (href: string) => prefetchHandlers(queryClient, href);
   const footerRef = useFooterReveal();
 
   const { data } = useQuery({
     queryKey: ["settings"],
     queryFn: async () => jsonOrThrow(await api.settings.$get()),
   });
+
+  const akiEdition = usesAkiEdition(data, location, typeof window === "undefined" ? undefined : window.location.hostname);
 
   // I1: Series nav visibility. "on"/"off" force it; "auto" (default) shows the
   // link iff at least one published series exists — so created series surface on
@@ -235,6 +232,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   // 数えるのは件数だけの経路で、写真一覧そのものはここでは読まない。
   const { data: photoCounts } = useQuery({
     queryKey: ["photo-availability"],
+    // 本人用の目次は件数にかかわらず Gallery を出す。必要なページが自分で件数を読む。
+    enabled: !akiEdition,
     queryFn: async (): Promise<{ total: number; standalone: number }> =>
       jsonOrThrow(await api.photos.availability.$get()),
     staleTime: 60_000,
@@ -291,7 +290,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     Boolean(data) &&
     (!shelfNeedsCount(seriesNav) || seriesData !== undefined) &&
     (!shelfNeedsCount(workNav) || workData !== undefined) &&
-    photoCounts !== undefined;
+    (akiEdition || photoCounts !== undefined);
   const [chromeRevealed, setChromeRevealed] = useState(false);
   useEffect(() => {
     if (chromeReady) {
@@ -584,7 +583,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   // 写真中心のサイト（siteDesign = "book"、2026-09-26 作り直し）は専用の器で描く。
   // いつもの構成（配布版）の器には触らない。
-  if (data && usesAkiEdition(data, location, typeof window === "undefined" ? undefined : window.location.hostname)) {
+  if (data && akiEdition) {
     return <AkiFrame settings={data}>{children}</AkiFrame>;
   }
 

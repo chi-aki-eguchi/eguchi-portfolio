@@ -12,6 +12,9 @@ import {
   siteDescriptionFrom,
 } from "./site-defaults";
 import { imageUrlWithParams } from "../shared/image-url";
+import { AKI_LEAD_SIZES, isAkiEditionSite } from "../shared/aki-edition";
+import { STILLLIFE_PHOTOS } from "../shared/exhibition";
+import { srcSetFor } from "../shared/image-presets";
 import { heroImageSizes } from "../shared/hero-responsive";
 import {
   profilePhotoLayout,
@@ -949,7 +952,14 @@ export function injectOgp(
   // /api/hero-photos round-trip — too late for the largest paint. Inject a preload
   // (imagesrcset/imagesizes matched to <HeroCarousel>/<HeroSingle> exactly) so the
   // browser starts the hero download straight from the HTML, parallel to the JS.
-  if (pathname === "/" && heroImg && heroPreloadEnabled) {
+  // AkiFrame の先頭は固定の展示。共有カードの写真と、画面が実際に出す写真は別。
+  // imagesrcset を読めないブラウザに別サイズを取りに行かせないよう href は付けない。
+  const akiLead = pathname === "/" && settings.exhibitionOnTop !== "on" &&
+    isAkiEditionSite({ ...settings, siteUrl }) ? STILLLIFE_PHOTOS[0] : undefined;
+  if (akiLead && heroPreloadEnabled) {
+    const candidates = srcSetFor(akiLead.url, "hero", "avif");
+    headInjection += `\n  <link rel="preload" as="image" type="image/avif" fetchpriority="high" imagesrcset="${escapeHtml(candidates)}" imagesizes="${escapeHtml(AKI_LEAD_SIZES)}">`;
+  } else if (pathname === "/" && heroImg && heroPreloadEnabled) {
     // Must match HERO_WIDTHS in lib/picture.ts exactly — a mismatched URL
     // makes the preload useless and the hero downloads twice.
     const heroSizes = heroImageSizes(
@@ -984,7 +994,7 @@ export function injectOgp(
   const profilePhoto = settings.profilePhotoUrl?.trim() ?? "";
   const profileLayout = profilePhotoLayout(settings.profileLayout);
   if (
-    (canonPath === "/about" || canonPath === "/en/about") &&
+    (canonPath === "/about" || canonPath === "/en/about" || (canonPath === "/info" && isKnown)) &&
     profilePhoto.startsWith("/api/images/") &&
     profileLayout !== "quiet"
   ) {

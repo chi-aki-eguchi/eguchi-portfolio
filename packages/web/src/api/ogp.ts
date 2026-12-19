@@ -814,6 +814,10 @@ export function injectOgp(
   // 最初の page_view の場所は整えられても、GA が自分で送る出来事（離れるとき・フォーム）は生の住所を載せるため
   // （2026-12-12 の見直し）。
   const holderPage = pathname.startsWith("/f/");
+  // 番号札つきの URL は同じサイトの画像・次のページへも参照元として渡さない。
+  if (holderPage) {
+    out = setAttr(out, /(<meta\s+name="referrer"\s+content=")[^"]*(")/, "no-referrer");
+  }
   const analyticsEnabled =
     !pathname.startsWith("/admin") && !holderPage && isKnown && !serviceUnavailable;
   // A detail lookup can fail transiently while the browser's API retry later

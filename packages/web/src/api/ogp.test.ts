@@ -76,6 +76,7 @@ describe("injectOgp robots policy", () => {
   const page = `<html><head><title>t</title>
     <meta name="description" content="d" />
     <meta name="author" content="a" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="x" />
     <meta property="og:url" content="x" />
@@ -309,7 +310,10 @@ describe("injectOgp robots policy", () => {
     expect(robotsOf(holder)).toBe("noindex, follow");
     expect(holder).not.toContain("googletagmanager.com");
     expect(holder).not.toContain("gtag(");
+    expect(holder).toContain('name="referrer" content="no-referrer"');
+    expect(injectOgp(page, site, "/f/ABC23456")).toContain('name="referrer" content="no-referrer"');
     const roll = injectOgp(page, site, "/roll/01", "", { ...found, title: "ひとコマ東京 Roll 01" });
+    expect(roll).toContain('name="referrer" content="strict-origin-when-cross-origin"');
     expect(roll).toContain("googletagmanager.com");
     expect(roll).toContain("gtag('event','page_view'");
   });

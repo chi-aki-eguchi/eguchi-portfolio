@@ -1488,6 +1488,7 @@ async function serveNonApi(request: Request, url: URL): Promise<Response> {
       status: htmlStatus,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        ...(oneframeSerial ? { "Referrer-Policy": "no-referrer" } : {}),
         // HTML must never be cached: it carries the current hashed asset URLs,
         // so a stale HTML = stale app even though assets are immutable. The two
         // CDN-* variants override Cache-Control specifically at the edge

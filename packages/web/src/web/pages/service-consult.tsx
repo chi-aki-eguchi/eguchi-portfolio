@@ -33,7 +33,7 @@ export default function ServiceConsultPage() {
   }
   if (!settings) return <p className="p-12">読込中…</p>;
   if (!owner) return <p className="p-12">このサイトでは制作相談を受け付けていません。<a href="/contact">お問い合わせ</a></p>;
-  return <main className="kit-text max-w-3xl mx-auto px-5 sm:px-8 py-14 md:py-20 text-base leading-8">
+  return <div className="kit-text max-w-3xl mx-auto px-5 sm:px-8 py-14 md:py-20 text-base leading-8">
     <a href="/portfolio-kit#pricing" className="underline underline-offset-4">← 制作内容・料金を見る</a>
     <h1 className="mt-10 text-3xl sm:text-4xl leading-snug">ポートフォリオ制作の相談</h1>
     <p className="mt-6 text-[color:var(--text-quiet)]">用途・写真の準備状況・希望時期をお知らせください。江口秋が内容を確認し、原則2営業日以内に返信します。</p>
@@ -61,5 +61,5 @@ export default function ServiceConsultPage() {
       {error && <p role="alert" className="border border-red-500 rounded p-4">{error}</p>}
       <p className="text-sm text-[color:var(--text-quiet)]">送信だけでは購入になりません。制作範囲・総額・納期・取引条件をご確認いただいてから、ご希望の場合のみお支払いへ進みます。写真データのアップロードは不要です。</p>
     </form>}
-  </main>;
+  </div>;
 }

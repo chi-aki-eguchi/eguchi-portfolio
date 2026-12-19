@@ -15,13 +15,13 @@
   --link-underline: none;
 
   /* Typography controls (base sizes scaled by --global-font-scale) */
-  --nav-opacity: 0.5;
+  --nav-opacity: 0.62;
   --nav-size: calc(13px * var(--global-font-scale, 1));
   --body-size: calc(15px * var(--global-font-scale, 1));
   --heading-size: calc(28px * var(--global-font-scale, 1));
-  --footer-opacity: 0.35;
+  --footer-opacity: 0.62;
   --footer-size: calc(11px * var(--global-font-scale, 1));
-  --sns-opacity: 0.3;
+  --sns-opacity: 0.62;
 
   /* A1: letter-spacing */
   --hero-name-tracking: 0.04em;
@@ -4101,16 +4101,13 @@ header > nav {
   /* These three win over .nav-link-public on specificity alone, so a literal
      alpha here silently overrode admin の「ナビの濃さ」(navOpacity) for every
      site using the left sidebar — the slider moved and the nav never changed.
-     Substitute the variable and keep 0.4 as the sidebar's own unset default so
-     an untouched site looks the same. */
+     Share the default with the top nav and keep explicit settings. */
   .nav-pos-left > header > nav ul a:not([aria-current="page"]) {
-    color: rgba(var(--foreground-rgb), var(--nav-opacity, 0.4)) !important;
+    color: rgba(var(--foreground-rgb), var(--nav-opacity, 0.62)) !important;
   }
-  .nav-pos-left > header > nav ul a:not([aria-current="page"]):hover {
-    color: var(
-      --accent-color,
-      rgba(var(--foreground-rgb), 0.6)
-    ) !important;
+  .nav-pos-left > header > nav ul a:not([aria-current="page"]):hover,
+  .nav-pos-left > header > nav ul a:not([aria-current="page"]):focus-visible {
+    color: var(--accent-color, var(--foreground)) !important;
   }
   .nav-pos-left > header > nav ul a[aria-current="page"] {
     color: var(--foreground) !important;
@@ -4836,12 +4833,12 @@ a:hover {
    left keyboard focus without the hover feedback). Rest opacity comes from the
    per-link --link-rest custom property (settings-driven). */
 .nav-link-public {
-  color: rgba(var(--foreground-rgb), var(--link-rest, 0.35));
+  color: rgba(var(--foreground-rgb), var(--link-rest, 0.62));
   transition: color var(--dur-hover) var(--ease-quart);
 }
 .nav-link-public:hover,
 .nav-link-public:focus-visible {
-  color: var(--accent-color, rgba(var(--foreground-rgb), 0.6));
+  color: var(--accent-color, var(--foreground));
 }
 /* 今いるページは、ほかの項目より濃く、下線を出したままにする（2026-09-30）。
    以前は 0.7 の濃さに固定していたので、「ナビの濃さ」を 1 にしたサイト（本番）では
@@ -4853,12 +4850,12 @@ header .nav-link-luxury.nav-link-public[aria-current="page"]::after {
   transform: scaleX(1);
 }
 .footer-link-public {
-  color: rgba(var(--foreground-rgb), var(--link-rest, 0.25));
+  color: rgba(var(--foreground-rgb), var(--link-rest, 0.62));
   transition: color var(--dur-hover) var(--ease-quart);
 }
 .footer-link-public:hover,
 .footer-link-public:focus-visible {
-  color: rgba(var(--foreground-rgb), 0.55);
+  color: var(--foreground);
 }
 
 /* ─── 写真が届くまでの「間」───

@@ -184,7 +184,7 @@ body[data-reveal="none"] .dv-stage__img {
   font-size: 0.875rem;
   font-weight: 400;
   letter-spacing: 0.1em;
-  color: rgba(var(--foreground-rgb), 0.6);
+  color: var(--text-quiet);
 }
 .dv-sessions ul {
   list-style: none;

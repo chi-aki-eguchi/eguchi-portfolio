@@ -234,6 +234,15 @@ dialog[data-aki-viewer] {
 .aki-switch [aria-current] {
   color: var(--aki-ink);
 }
+/* iPad 縦では操作の文字だけを大きくし、表紙の作品名はそのままにする。 */
+@media (min-width: 744px) and (max-width: 1032px) and (orientation: portrait) and (any-pointer: coarse) {
+  .aki-menu-hint {
+    font-size: 0.875rem;
+  }
+  .aki-switch a {
+    font-size: 0.9375rem;
+  }
+}
 .aki-photos {
   display: flex;
   flex-direction: column;

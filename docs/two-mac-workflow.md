@@ -75,9 +75,9 @@ git push
 
 ## AI作業の引き継ぎ
 
-- 共有したい恒久ルールは `AGENTS.md`、現在地と次の一手は `task.md` に書く。
+- 共有したい恒久ルールは `AGENTS.md`、公開済みの状態と残っている課題は `task.md`、途中経過と次の一手は作業台帳の札に書く（`AGENTS.md`「文書と報告」）。
 - `.codex/` や各AIの個人設定・記憶はそのMacだけのもの。もう1台へ自動では渡らない。
-- Mac を切り替える前に、必要な差分と `task.md` を commit / push しておく。
+- Mac を切り替える前に、必要な差分と `task.md` を commit / push し、作業台帳の札を更新しておく。push していない変更は、もう1台では続けられない。
 
 ## Gemini（Antigravity）
 

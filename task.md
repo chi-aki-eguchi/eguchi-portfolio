@@ -1,6 +1,6 @@
 # 現在地
 
-作業方針は [AGENTS.md](AGENTS.md)、資料は [docs/README.md](docs/README.md)。ここには現在地と次の一手だけを置き、終わった作業の詳しい記録は `git log`・`docs/specs/`・`docs/archive/` に任せる。
+作業方針は [AGENTS.md](AGENTS.md)、資料は [docs/README.md](docs/README.md)。ここには公開済みの状態と残っている課題だけを置き（途中経過と次の一手の置き場所は AGENTS.md「文書と報告」）、終わった作業の詳しい記録は `git log`・`docs/specs/`・`docs/archive/` に任せる。
 
 ## Current State — 2026-12-12
 
